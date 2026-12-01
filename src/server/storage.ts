@@ -6,7 +6,8 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 //  - S3 (Cloudflare R2 en producción): si S3_ENDPOINT está definido.
 //  - Carpeta local (desarrollo): si no, guarda en UPLOAD_DIR (por defecto ./.data/uploads).
 const useS3 = () => !!process.env.S3_ENDPOINT;
-const localRoot = () => path.resolve(process.env.UPLOAD_DIR || ".data/uploads");
+// turbopackIgnore: la carpeta local es solo para desarrollo; evita que el build empaquete todo el proyecto.
+const localRoot = () => path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR || ".data/uploads");
 
 function s3conf() {
   const need = (k: string) => {
@@ -40,7 +41,7 @@ function client(): S3Client {
 
 function localPath(key: string) {
   const root = localRoot();
-  const p = path.resolve(root, key);
+  const p = path.resolve(/*turbopackIgnore: true*/ root, key);
   if (!p.startsWith(root + path.sep)) throw new Error("Clave inválida");
   return p;
 }
@@ -51,8 +52,8 @@ export async function putObject(key: string, body: Buffer, contentType: string) 
     return;
   }
   const p = localPath(key);
-  await mkdir(path.dirname(p), { recursive: true });
-  await writeFile(p, body);
+  await mkdir(/*turbopackIgnore: true*/ path.dirname(p), { recursive: true });
+  await writeFile(/*turbopackIgnore: true*/ p, body);
 }
 
 export async function getObject(key: string): Promise<{ body: ReadableStream | Uint8Array; contentType: string; length?: number }> {
@@ -61,14 +62,14 @@ export async function getObject(key: string): Promise<{ body: ReadableStream | U
     if (!res.Body) throw new Error("Objeto vacío");
     return { body: res.Body.transformToWebStream(), contentType: res.ContentType ?? "application/octet-stream", length: res.ContentLength };
   }
-  const data = await readFile(localPath(key));
+  const data = await readFile(/*turbopackIgnore: true*/ localPath(key));
   return { body: new Uint8Array(data), contentType: key.endsWith(".webp") ? "image/webp" : "application/octet-stream", length: data.length };
 }
 
 export async function deleteObject(key: string) {
   try {
     if (useS3()) await client().send(new DeleteObjectCommand({ Bucket: s3conf().bucket, Key: key }));
-    else await rm(localPath(key), { force: true });
+    else await rm(/*turbopackIgnore: true*/ localPath(key), { force: true });
   } catch (e) {
     console.warn("[storage] no se pudo borrar", key, e);
   }
