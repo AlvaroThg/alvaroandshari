@@ -1,0 +1,158 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence } from "motion/react";
+import OpenModal from "./OpenModal";
+import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
+
+type Field = { k: string; label: string; kind?: "text" | "textarea" | "check"; placeholder?: string };
+
+const FIELDS: Partial<Record<DayType, Field[]>> = {
+  carta: [
+    { k: "title", label: "Saludo / título", placeholder: "Hola, linda!" },
+    { k: "body", label: "Cuerpo de la carta (separa párrafos con una línea en blanco)", kind: "textarea" },
+    { k: "closing", label: "Despedida", placeholder: "Con amor," },
+    { k: "signature", label: "Firma (en letra manuscrita)", placeholder: "Alvaro. Tu Bonito" },
+  ],
+  cine: [
+    { k: "ready", label: "Entradas ya compradas", kind: "check" },
+    { k: "movie", label: "Película", placeholder: "Los Juegos del Hambre" },
+    { k: "date", label: "Fecha", placeholder: "miércoles 2 de diciembre" },
+    { k: "time", label: "Hora", placeholder: "20:30" },
+    { k: "cinema", label: "Cine" },
+    { k: "room", label: "Sala" },
+    { k: "seats", label: "Asientos" },
+    { k: "note", label: "Nota (opcional)", kind: "textarea" },
+  ],
+  cancion: [
+    { k: "song", label: "Canción" },
+    { k: "artist", label: "Artista" },
+    { k: "url", label: "Enlace de Spotify o YouTube" },
+    { k: "why", label: "Por qué te recuerda a ella", kind: "textarea" },
+  ],
+  final: [
+    { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },
+    { k: "body", label: "Mensaje (opcional; si lo dejas vacío dice que la carta se la das en persona)", kind: "textarea" },
+    { k: "signature", label: "Firma" },
+  ],
+};
+
+function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onPreview: (v: DayView) => void }) {
+  const router = useRouter();
+  const [type, setType] = useState<DayType>(view.type ?? "carta");
+  const [content, setContent] = useState<DayContent>(view.content ?? {});
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fields = FIELDS[type];
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch(`/api/admin/days/${view.day}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, content }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    setMsg(res.ok ? "Guardado ✓" : data.error || "Error al guardar");
+    if (res.ok) router.refresh();
+  }
+
+  async function upload(file: File) {
+    setBusy(true);
+    setMsg("Subiendo foto…");
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`/api/admin/days/${view.day}/photo`, { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    setMsg(res.ok ? "Foto subida ✓" : data.error || "Error al subir");
+    if (res.ok) router.refresh();
+  }
+
+  return (
+    <div className="form">
+      <div className="two">
+        <label>
+          Tipo de sorpresa
+          <select value={type} onChange={(e) => setType(e.target.value as DayType)}>
+            {(Object.keys(TYPE_LABEL) as DayType[]).map((t) => (
+              <option key={t} value={t}>
+                {TYPE_LABEL[t]}{READY_TYPES.includes(t) ? "" : " (próximamente)"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Foto del día (JPG, PNG, WEBP; se optimiza sola)
+          <input type="file" accept="image/*" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+      </div>
+      {fields ? (
+        fields.map((f) =>
+          f.kind === "check" ? (
+            <label key={f.k} className="check">
+              <input type="checkbox" checked={!!content[f.k]} onChange={(e) => setContent({ ...content, [f.k]: e.target.checked })} />
+              {f.label}
+            </label>
+          ) : (
+            <label key={f.k}>
+              {f.label}
+              {f.kind === "textarea" ? (
+                <textarea value={String(content[f.k] ?? "")} placeholder={f.placeholder} onChange={(e) => setContent({ ...content, [f.k]: e.target.value })} />
+              ) : (
+                <input value={String(content[f.k] ?? "")} placeholder={f.placeholder} onChange={(e) => setContent({ ...content, [f.k]: e.target.value })} />
+              )}
+            </label>
+          ),
+        )
+      ) : (
+        <p className="pill warn" style={{ justifySelf: "start" }}>Este tipo llega en la próxima tanda</p>
+      )}
+      <div className="actions">
+        <button className="btn" onClick={save} disabled={busy}>Guardar</button>
+        <button className="btn light" onClick={() => onPreview({ ...view, type, content })}>Vista previa (como la verá ella)</button>
+        {msg && <span>{msg}</span>}
+      </div>
+      <small style={{ color: "var(--mute)" }}>Se desbloquea el {formatDayLong(view.day, year)} a las 00:00.</small>
+    </div>
+  );
+}
+
+export default function AdminDays({ days, year }: { days: DayView[]; year: number }) {
+  const [preview, setPreview] = useState<DayView | null>(null);
+  const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "short", timeStyle: "short", timeZone: "America/La_Paz" });
+  return (
+    <>
+      {days.map((v) => (
+        <div key={v.day} className="admin-row">
+          <div className="d">{v.day}</div>
+          <div>
+            <div className="meta">
+              <strong style={{ color: "var(--ink)" }}>{v.type ? TYPE_LABEL[v.type] : "—"}</strong>
+              <span className={`pill ${v.unlocked ? "ok" : ""}`}>{v.unlocked ? "Desbloqueado" : "Bloqueado"}</span>
+              <span className={`pill ${v.openedAt ? "ok" : v.unlocked ? "warn" : ""}`}>
+                {v.openedAt ? `Shari lo abrió ${fmt.format(new Date(v.openedAt))}` : "Sin abrir"}
+              </span>
+              <span className={`pill ${v.photo ? "ok" : "warn"}`}>{v.photo ? "Con foto" : "Sin foto"}</span>
+              {v.photo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="thumb" src={`/api/days/${v.day}/photo?size=thumb&v=${v.photo.v}`} alt={`Foto del día ${v.day}`} />
+              )}
+            </div>
+            <details>
+              <summary>Editar día {v.day}</summary>
+              <DayEditor view={v} year={year} onPreview={setPreview} />
+            </details>
+          </div>
+        </div>
+      ))}
+      <AnimatePresence>
+        {preview && (
+          <OpenModal key={`p${preview.day}`} view={preview} origin={null} firstOpen year={year} onClose={() => setPreview(null)} />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

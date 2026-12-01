@@ -1,0 +1,125 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { MotifIcon } from "./Decor";
+import OpenModal from "./OpenModal";
+import { TILES } from "@/lib/layout";
+import { daysUntil, formatDayLong, type DayView } from "@/lib/calendar";
+
+type Active = { view: DayView; origin: DOMRect | null; firstOpen: boolean };
+
+const isBig = (area: string) => {
+  const [r1, c1, r2, c2] = area.split("/").map((n) => Number(n.trim()));
+  return (r2 - r1) * (c2 - c1) >= 4;
+};
+
+export default function Calendar({ days, year, isAdmin }: { days: DayView[]; year: number; isAdmin: boolean }) {
+  const [list, setList] = useState(days);
+  const [active, setActive] = useState<Active | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [shake, setShake] = useState<number | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => setList(days), [days]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  };
+
+  const open = (v: DayView, el: HTMLElement) => {
+    if (!v.unlocked && !isAdmin) {
+      setShake(v.day);
+      window.setTimeout(() => setShake(null), 500);
+      const n = daysUntil(new Date(v.unlockAt), new Date());
+      showToast(
+        `Se abre el ${formatDayLong(v.day, year)}${n > 0 ? ` · falta${n === 1 ? "" : "n"} ${n} día${n === 1 ? "" : "s"}` : ""}`,
+      );
+      return;
+    }
+    // Precarga la foto para que esté lista cuando termine el vuelo.
+    if (v.photo) {
+      const img = new Image();
+      img.src = `/api/days/${v.day}/photo?v=${v.photo.v}`;
+    }
+    setActive({ view: v, origin: el.getBoundingClientRect(), firstOpen: isAdmin ? true : !v.openedAt });
+  };
+
+  const markOpened = useCallback(async (day: number) => {
+    try {
+      const res = await fetch(`/api/days/${day}/open`, { method: "POST" });
+      const data = await res.json();
+      if (data.openedAt) setList((l) => l.map((d) => (d.day === day ? { ...d, openedAt: data.openedAt } : d)));
+    } catch {
+      /* si falla, se registrará la próxima vez */
+    }
+  }, []);
+
+  return (
+    <>
+      <div className="grid">
+        {list.map((v) => {
+          const spec = TILES[v.day];
+          const opened = !!v.openedAt && (v.unlocked || isAdmin);
+          const ready = v.unlocked && !v.openedAt;
+          const state = opened ? "opened" : ready ? "ready" : v.unlocked ? "" : "locked";
+          const big = isBig(spec.desk);
+          return (
+            <motion.button
+              key={v.day}
+              type="button"
+              className={`tile ${spec.color} ${state} ${big ? "big" : ""}`}
+              style={{ ["--desk" as string]: spec.desk, ["--mob" as string]: spec.mob }}
+              animate={shake === v.day ? { x: [0, -7, 7, -5, 5, 0] } : { x: 0 }}
+              transition={{ duration: 0.45 }}
+              onClick={(e) => open(v, e.currentTarget)}
+              aria-label={`Día ${v.day}${v.unlocked ? "" : " (todavía cerrado)"}`}
+            >
+              {opened ? (
+                <>
+                  {v.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/api/days/${v.day}/photo?size=thumb&v=${v.photo.v}`} alt="" loading="lazy" />
+                  ) : (
+                    <span className="nophoto"><MotifIcon m={spec.motif} className="motif" /></span>
+                  )}
+                  <span className="num">{v.day}</span>
+                </>
+              ) : (
+                <>
+                  {ready && <><span className="ribbon-v" /><span className="ribbon-h" /></>}
+                  <span className="num">{v.day}</span>
+                  <MotifIcon m={spec.motif} className="motif" />
+                  {ready && <span className="badge">Ábreme</span>}
+                </>
+              )}
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence>
+        {active && (
+          <OpenModal
+            key={active.view.day}
+            view={list.find((d) => d.day === active.view.day) ?? active.view}
+            origin={active.origin}
+            firstOpen={active.firstOpen}
+            year={year}
+            onClose={() => setActive(null)}
+            onOpened={() => !isAdmin && markOpened(active.view.day)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 12, x: "-50%" }}>
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

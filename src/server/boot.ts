@@ -1,0 +1,105 @@
+import bcrypt from "bcryptjs";
+import { sql } from "./db";
+import { DEFAULT_SCHEDULE, TOTAL_DAYS } from "@/lib/calendar";
+
+// Migraciones idempotentes. Cada una se aplica una sola vez y queda registrada.
+const MIGRATIONS: { id: number; up: string }[] = [
+  {
+    id: 1,
+    up: `
+      CREATE TABLE users (
+        id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        email         text NOT NULL UNIQUE,
+        password_hash text NOT NULL,
+        name          text NOT NULL,
+        role          text NOT NULL CHECK (role IN ('admin','shari')),
+        created_at    timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE sessions (
+        token_hash text PRIMARY KEY,
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at timestamptz NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX sessions_user_idx ON sessions(user_id);
+      CREATE TABLE days (
+        day         int PRIMARY KEY CHECK (day BETWEEN 1 AND 25),
+        type        text NOT NULL,
+        content     jsonb NOT NULL DEFAULT '{}'::jsonb,
+        photo_key   text,
+        thumb_key   text,
+        photo_w     int,
+        photo_h     int,
+        updated_at  timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE openings (
+        day       int NOT NULL REFERENCES days(day) ON DELETE CASCADE,
+        user_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        opened_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (day, user_id)
+      );
+      CREATE TABLE events (
+        id         bigserial PRIMARY KEY,
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day        int REFERENCES days(day) ON DELETE SET NULL,
+        kind       text NOT NULL,
+        payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+    `,
+  },
+];
+
+async function migrate() {
+  const db = sql();
+  await db`CREATE TABLE IF NOT EXISTS schema_migrations (id int PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`;
+  const done = new Set((await db<{ id: number }[]>`SELECT id FROM schema_migrations`).map((r) => r.id));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.id)) continue;
+    await db.begin(async (tx) => {
+      await tx.unsafe(m.up);
+      await tx`INSERT INTO schema_migrations (id) VALUES (${m.id})`;
+    });
+    console.log(`[boot] migración ${m.id} aplicada`);
+  }
+}
+
+async function seedUser(role: "admin" | "shari", name: string, email?: string, password?: string) {
+  if (!email || !password) {
+    console.warn(`[boot] sin credenciales para ${role}: define ${role.toUpperCase()}_EMAIL y ${role.toUpperCase()}_PASSWORD`);
+    return;
+  }
+  const db = sql();
+  const normalized = email.trim().toLowerCase();
+  const existing = await db`SELECT id FROM users WHERE role = ${role}`;
+  if (existing.length === 0) {
+    const hash = await bcrypt.hash(password, 12);
+    await db`INSERT INTO users (email, password_hash, name, role) VALUES (${normalized}, ${hash}, ${name}, ${role})`;
+    console.log(`[boot] usuario ${role} creado`);
+  } else if (process.env.RESET_PASSWORDS === "true") {
+    const hash = await bcrypt.hash(password, 12);
+    await db`UPDATE users SET email = ${normalized}, password_hash = ${hash} WHERE role = ${role}`;
+    await db`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role = ${role})`;
+    console.log(`[boot] credenciales de ${role} actualizadas`);
+  }
+}
+
+async function seedDays() {
+  const db = sql();
+  for (let d = 1; d <= TOTAL_DAYS; d++) {
+    await db`INSERT INTO days (day, type) VALUES (${d}, ${DEFAULT_SCHEDULE[d]}) ON CONFLICT (day) DO NOTHING`;
+  }
+}
+
+export async function boot() {
+  try {
+    await migrate();
+    await seedUser("admin", "Alvaro", process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+    await seedUser("shari", "Shari", process.env.SHARI_EMAIL, process.env.SHARI_PASSWORD);
+    await seedDays();
+    console.log("[boot] listo");
+  } catch (e) {
+    console.error("[boot] error al preparar la base de datos", e);
+    throw e;
+  }
+}

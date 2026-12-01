@@ -1,0 +1,23 @@
+# DESARROLLO: solo la base de datos. Las fotos se guardan en ./.data/uploads
+# (si defines S3_ENDPOINT en tu .env.development.local, se usa R2/S3 también en local).
+# Uso:  docker compose up -d   y luego   npm run dev
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aas
+      POSTGRES_PASSWORD: aas
+      POSTGRES_DB: aas
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aas -d aas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata-dev:

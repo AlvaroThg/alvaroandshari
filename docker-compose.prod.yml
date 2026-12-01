@@ -1,0 +1,43 @@
+# PRODUCCIÓN (Dokploy): app + PostgreSQL en un solo despliegue. Las fotos van a Cloudflare R2.
+# Las variables se definen en la pestaña "Environment" del servicio Compose en Dokploy.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-aas}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-aas}
+      S3_ENDPOINT: ${S3_ENDPOINT:?define S3_ENDPOINT}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-alvaroandshari}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?define S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?define S3_SECRET_ACCESS_KEY}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?define ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?define ADMIN_PASSWORD}
+      SHARI_EMAIL: ${SHARI_EMAIL:?define SHARI_EMAIL}
+      SHARI_PASSWORD: ${SHARI_PASSWORD:?define SHARI_PASSWORD}
+      RESET_PASSWORDS: ${RESET_PASSWORDS:-false}
+      CALENDAR_YEAR: ${CALENDAR_YEAR:-2026}
+    expose:
+      - "3000"
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-aas}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

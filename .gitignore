@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secretos y contenido personal: NUNCA al repo (es público)
+.env
+.env.*
+!.env.example
+private/
+.data/
+*.log
+.data-dev.log
