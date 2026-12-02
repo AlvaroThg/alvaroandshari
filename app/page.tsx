@@ -7,14 +7,16 @@ import { requireUser } from "@/server/auth";
 import { listDaysFor } from "@/server/days";
 import { now } from "@/server/clock";
 import { env } from "@/server/env";
-import { daysUntil, unlockAt } from "@/lib/calendar";
+import { unlockAt } from "@/lib/calendar";
+import { ChristmasCountdown } from "@/components/Countdown";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const user = await requireUser();
   const days = await listDaysFor(user);
-  const left = daysUntil(unlockAt(25, env.calendarYear), now());
+  const serverNow = now().toISOString();
+  const christmas = unlockAt(25, env.calendarYear).toISOString();
 
   return (
     <main className="page">
@@ -30,10 +32,7 @@ export default async function Home() {
       <header className="hero">
         <div>
           <h1>Calendario de Adviento</h1>
-          <p className="sub">
-            Para Shari · Tarija, diciembre {env.calendarYear} ·{" "}
-            {left > 0 ? <>faltan <b>{left}</b> {left === 1 ? "día" : "días"} para Navidad</> : <b>¡Feliz Navidad!</b>}
-          </p>
+          <p className="sub">Para Shari · Tarija, diciembre {env.calendarYear}</p>
         </div>
         <div className="hero-art">
           <Holly className="holly" />
@@ -41,7 +40,9 @@ export default async function Home() {
         </div>
       </header>
 
-      <Calendar days={days} year={env.calendarYear} isAdmin={user.role === "admin"} />
+      <ChristmasCountdown targetIso={christmas} serverNowIso={serverNow} />
+
+      <Calendar days={days} year={env.calendarYear} isAdmin={user.role === "admin"} serverNowIso={serverNow} />
 
       <p className="foot">
         Un bloque nuevo cada medianoche.<br />

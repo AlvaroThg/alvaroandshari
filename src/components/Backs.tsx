@@ -65,12 +65,17 @@ function Cinema({ view }: { view: DayView }) {
   );
 }
 
-function embedFor(url?: string): { src: string; h: number | "video" } | null {
+type Embed = { kind: "spotify"; src: string; h: number } | { kind: "youtube"; src: string };
+
+// Acepta enlaces de compartir de Spotify (open.spotify.com/..., /intl-es/..., con ?si=) y URIs spotify:track:ID.
+export function embedFor(url?: string): Embed | null {
   if (!url) return null;
-  const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]+)/);
-  if (sp) return { src: `https://open.spotify.com/embed/${sp[1]}/${sp[2]}`, h: sp[1] === "track" ? 152 : 352 };
+  const sp =
+    url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/) ||
+    url.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/);
+  if (sp) return { kind: "spotify", src: `https://open.spotify.com/embed/${sp[1]}/${sp[2]}?utm_source=generator`, h: 352 };
   const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);
-  if (yt) return { src: `https://www.youtube-nocookie.com/embed/${yt[1]}`, h: "video" };
+  if (yt) return { kind: "youtube", src: `https://www.youtube-nocookie.com/embed/${yt[1]}` };
   return null;
 }
 
@@ -79,22 +84,33 @@ function Song({ view }: { view: DayView }) {
   const embed = embedFor(c.url);
   return (
     <div className="letter">
-      <h2>Tu canción de hoy</h2>
-      <div className="song">
-        <div className="vinyl" aria-hidden="true" />
-        <div>
-          <div className="title">{c.song || "Canción sorpresa"}</div>
-          {c.artist && <div className="artist">{c.artist}</div>}
-        </div>
-      </div>
-      {embed &&
-        (embed.h === "video" ? (
-          <iframe className="embed" style={{ aspectRatio: "16 / 9" }} src={embed.src} title="Canción" allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" allowFullScreen />
-        ) : (
-          <iframe className="embed" style={{ height: embed.h }} src={embed.src} title="Canción" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" />
-        ))}
-      {!embed && c.url && (
-        <p><a className="btn-link" href={c.url} target="_blank" rel="noreferrer">Escuchar</a></p>
+      <h2>{c.title ? String(c.title) : "Tu canción de hoy"}</h2>
+      {embed?.kind === "spotify" ? (
+        // Bloque de Spotify: portada, nombre, artista y botón de reproducir.
+        <iframe
+          className="embed spotify"
+          style={{ height: embed.h }}
+          src={embed.src}
+          title={c.song ? `Canción: ${c.song}` : "Canción en Spotify"}
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        />
+      ) : (
+        <>
+          <div className="song">
+            <div className="vinyl" aria-hidden="true" />
+            <div>
+              <div className="title">{c.song || "Canción sorpresa"}</div>
+              {c.artist && <div className="artist">{c.artist}</div>}
+            </div>
+          </div>
+          {embed?.kind === "youtube" && (
+            <iframe className="embed" style={{ aspectRatio: "16 / 9" }} src={embed.src} title="Canción" allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" allowFullScreen />
+          )}
+          {!embed && c.url && (
+            <p><a className="btn-link" href={c.url} target="_blank" rel="noreferrer">Escuchar</a></p>
+          )}
+        </>
       )}
       {paragraphs(c.why)}
     </div>

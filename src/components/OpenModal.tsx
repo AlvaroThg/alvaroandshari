@@ -11,6 +11,8 @@ type Phase = "fly" | "hand" | "flip" | "release" | "done";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const CONTROLS_SPACE = 84; // alto reservado abajo para "Dar la vuelta / Cerrar"
+const BACK_INSET = 10; // margen entre el borde de la tarjeta y el marco dorado
 
 function useViewport() {
   const [vp, setVp] = useState({ w: 390, h: 800 });
@@ -31,9 +33,9 @@ function computeSize(view: DayView, vw: number, vh: number) {
   const maxH = vh * 0.76 - 40;
   const W = Math.max(Math.min(maxW, maxH / k), Math.min(280, vw * 0.9));
   const H = W * k;
-  // El reverso puede "desplegarse" más alto para leer cómodo.
-  const backH = Math.max(H, Math.min(maxH, W * 1.45));
-  return { W, H, backH, pad: W * 0.05, bottom: W * 0.17, photoH: (W * 0.9) / a };
+  // El reverso puede "desplegarse" hasta casi toda la pantalla (deja sitio a los botones).
+  const maxBackH = vh - CONTROLS_SPACE - 24;
+  return { W, H, maxBackH, pad: W * 0.05, bottom: W * 0.17, photoH: (W * 0.9) / a };
 }
 
 export default function OpenModal({
@@ -71,7 +73,7 @@ export default function OpenModal({
   const from = origin
     ? {
         x: origin.left + origin.width / 2 - vp.w / 2,
-        y: origin.top + origin.height / 2 - vp.h / 2,
+        y: origin.top + origin.height / 2 - (vp.h - CONTROLS_SPACE) / 2,
         scale: clamp(origin.width / s.W, 0.15, 1),
       }
     : { x: 0, y: 40, scale: 0.85 };
@@ -81,6 +83,28 @@ export default function OpenModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, onClose]);
+
+  // El reverso mide su contenido para crecer lo justo (y si no cabe, se desplaza dentro del marco).
+  const contentRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [contentH, setContentH] = useState(0);
+  const [atEnd, setAtEnd] = useState(true);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setContentH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const backH = clamp(contentH + 2 * BACK_INSET + 2, s.H, s.maxBackH);
+  const overflowing = contentH + 2 * BACK_INSET + 2 > s.maxBackH;
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (el) setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
+  };
+  useEffect(() => {
+    setAtEnd(!overflowing);
+  }, [overflowing]);
 
   const flipP = useMotionValue(0);
   const wRef = useRef(s.W);
@@ -118,7 +142,7 @@ export default function OpenModal({
     if (phase === "release") { setPhase("done"); onOpened?.(); }
   };
 
-  const height = side === "back" && phase === "done" ? s.backH : s.H;
+  const height = side === "back" && phase === "done" ? backH : s.H;
   const photoUrl = view.photo ? `/api/days/${view.day}/photo?v=${view.photo.v}` : null;
 
   if (typeof document === "undefined") return null;
@@ -160,13 +184,20 @@ export default function OpenModal({
             </div>
             {/* Reverso */}
             <div className="face back">
-              <div className="back-border" />
-              <div className="back-scroll">
-                <div style={{ color: "var(--mute)", fontSize: 15, marginBottom: 4 }}>
-                  {cap(formatDayLong(view.day, year))}
+              <div
+                ref={scrollRef}
+                className={`back-scroll${overflowing && !atEnd ? " fade" : ""}`}
+                style={{ inset: BACK_INSET }}
+                onScroll={onScroll}
+              >
+                <div ref={contentRef} className="back-content">
+                  <div className="back-date">{cap(formatDayLong(view.day, year))}</div>
+                  <BackContent view={view} />
                 </div>
-                <BackContent view={view} />
               </div>
+              {overflowing && !atEnd && side === "back" && phase === "done" && (
+                <div className="more-hint" aria-hidden="true">Desliza para leer más ↓</div>
+              )}
             </div>
           </motion.div>
 

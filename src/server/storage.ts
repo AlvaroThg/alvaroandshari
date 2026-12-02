@@ -5,7 +5,8 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 // Dos modos:
 //  - S3 (Cloudflare R2 en producción): si S3_ENDPOINT está definido.
 //  - Carpeta local (desarrollo): si no, guarda en UPLOAD_DIR (por defecto ./.data/uploads).
-const useS3 = () => !!process.env.S3_ENDPOINT;
+// STORAGE_DRIVER=local|s3 fuerza el modo (en desarrollo usamos local para no tocar nunca el bucket real).
+const useS3 = () => (process.env.STORAGE_DRIVER ? process.env.STORAGE_DRIVER === "s3" : !!process.env.S3_ENDPOINT);
 // turbopackIgnore: la carpeta local es solo para desarrollo; evita que el build empaquete todo el proyecto.
 const localRoot = () => path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR || ".data/uploads");
 

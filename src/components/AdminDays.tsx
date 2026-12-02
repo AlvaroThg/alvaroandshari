@@ -25,10 +25,11 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
     { k: "note", label: "Nota (opcional)", kind: "textarea" },
   ],
   cancion: [
-    { k: "song", label: "Canción" },
-    { k: "artist", label: "Artista" },
-    { k: "url", label: "Enlace de Spotify o YouTube" },
+    { k: "url", label: "Enlace de Spotify (en Spotify: Compartir → Copiar enlace de la canción)", placeholder: "https://open.spotify.com/track/..." },
+    { k: "title", label: "Título del reverso (opcional)", placeholder: "Tu canción de hoy" },
     { k: "why", label: "Por qué te recuerda a ella", kind: "textarea" },
+    { k: "song", label: "Nombre de la canción (solo si NO usas Spotify)" },
+    { k: "artist", label: "Artista (solo si NO usas Spotify)" },
   ],
   final: [
     { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },

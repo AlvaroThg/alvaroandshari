@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useRouter } from "next/navigation";
+import { formatShort, parts, useServerNow } from "./Countdown";
 import { MotifIcon } from "./Decor";
 import OpenModal from "./OpenModal";
 import { TILES } from "@/lib/layout";
-import { daysUntil, formatDayLong, type DayView } from "@/lib/calendar";
+import { formatDayLong, type DayView } from "@/lib/calendar";
 
 type Active = { view: DayView; origin: DOMRect | null; firstOpen: boolean };
 
@@ -13,29 +15,50 @@ const isBig = (area: string) => {
   return (r2 - r1) * (c2 - c1) >= 4;
 };
 
-export default function Calendar({ days, year, isAdmin }: { days: DayView[]; year: number; isAdmin: boolean }) {
+export default function Calendar({
+  days,
+  year,
+  isAdmin,
+  serverNowIso,
+}: {
+  days: DayView[];
+  year: number;
+  isAdmin: boolean;
+  serverNowIso: string;
+}) {
+  const router = useRouter();
+  const now = useServerNow(serverNowIso);
   const [list, setList] = useState(days);
   const [active, setActive] = useState<Active | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<number | null>(null); // día cuyo contador se muestra
   const [shake, setShake] = useState<number | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => setList(days), [days]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  const showToast = (day: number) => {
+    setToast(day);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+    toastTimer.current = window.setTimeout(() => setToast(null), 5000);
   };
+
+  // A medianoche (hora de La Paz) el siguiente regalo se desbloquea solo, sin recargar.
+  const nextUnlock = list.find((d) => !d.unlocked)?.unlockAt;
+  useEffect(() => {
+    if (now !== null && nextUnlock && now >= new Date(nextUnlock).getTime()) router.refresh();
+  }, [now, nextUnlock, router]);
+
+  const toastDay = toast ? list.find((d) => d.day === toast) : null;
+  const toastText =
+    toastDay && now !== null
+      ? `El regalo ${toastDay.day} se abre en ${formatShort(parts(new Date(toastDay.unlockAt).getTime() - now))}`
+      : null;
 
   const open = (v: DayView, el: HTMLElement) => {
     if (!v.unlocked && !isAdmin) {
       setShake(v.day);
       window.setTimeout(() => setShake(null), 500);
-      const n = daysUntil(new Date(v.unlockAt), new Date());
-      showToast(
-        `Se abre el ${formatDayLong(v.day, year)}${n > 0 ? ` · falta${n === 1 ? "" : "n"} ${n} día${n === 1 ? "" : "s"}` : ""}`,
-      );
+      showToast(v.day);
       return;
     }
     // Precarga la foto para que esté lista cuando termine el vuelo.
@@ -114,9 +137,10 @@ export default function Calendar({ days, year, isAdmin }: { days: DayView[]; yea
       </AnimatePresence>
 
       <AnimatePresence>
-        {toast && (
+        {toastText && toastDay && (
           <motion.div className="toast" role="status" initial={{ opacity: 0, y: 12, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 12, x: "-50%" }}>
-            {toast}
+            <span className="toast-main">{toastText}</span>
+            <span className="toast-sub">{formatDayLong(toastDay.day, year)}, 00:00</span>
           </motion.div>
         )}
       </AnimatePresence>
