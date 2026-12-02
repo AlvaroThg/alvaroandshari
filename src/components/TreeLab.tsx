@@ -22,7 +22,6 @@ function Group<T extends string>({ label, options, value, onChange }: { label: s
 // Laboratorio del árbol (solo admin): para validar el diseño antes del día 4.
 export default function TreeLab({ photos }: { photos: string[] }) {
   const [cfg, setCfg] = useState<TreeConfig>(DEFAULT_TREE);
-  const [ink, setInk] = useState(true);
   const pal = Object.fromEntries(Object.entries(PALETTES).map(([k, v]) => [k, v.label])) as Record<TreeConfig["palette"], string>;
   const lig = Object.fromEntries(Object.entries(LIGHTS).map(([k, v]) => [k, v.label])) as Record<TreeConfig["lights"], string>;
   const toggle = (e: Extra) =>
@@ -30,14 +29,14 @@ export default function TreeLab({ photos }: { photos: string[] }) {
   return (
     <div className="lab">
       <div className="lab-stage" data-ready="1">
-        {cfg.mode === "3d" ? <TreeStage config={cfg} photos={photos} ink={ink} /> : <Tree2D className="tree2d" config={cfg} photos={photos} ink={ink} />}
+        {cfg.mode === "3d" ? <TreeStage config={cfg} photos={photos} ink={cfg.ink} /> : <Tree2D className="tree2d" config={cfg} photos={photos} ink={cfg.ink} />}
       </div>
       <div className="lab-panel">
         <Group label="Modelo" options={MODES} value={cfg.mode} onChange={(mode) => setCfg({ ...cfg, mode })} />
         <fieldset className="lab-group">
           <legend>Estilo de dibujo</legend>
-          <button type="button" className={`chip ${ink ? "on" : ""}`} aria-pressed={ink} onClick={() => setInk(true)}>Dibujo animado (con contorno)</button>
-          <button type="button" className={`chip ${!ink ? "on" : ""}`} aria-pressed={!ink} onClick={() => setInk(false)}>Ilustración suave (sin contorno)</button>
+          <button type="button" className={`chip ${cfg.ink ? "on" : ""}`} aria-pressed={cfg.ink} onClick={() => setCfg({ ...cfg, ink: true })}>Con contorno</button>
+          <button type="button" className={`chip ${!cfg.ink ? "on" : ""}`} aria-pressed={!cfg.ink} onClick={() => setCfg({ ...cfg, ink: false })}>Sin contorno</button>
         </fieldset>
         <Group label="Bolas" options={pal} value={cfg.palette} onChange={(palette) => setCfg({ ...cfg, palette })} />
         <Group label="Acabado" options={FINISHES} value={cfg.finish} onChange={(finish) => setCfg({ ...cfg, finish })} />

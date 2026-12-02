@@ -1,5 +1,7 @@
 import Link from "next/link";
 import AdminDays from "@/components/AdminDays";
+import HandEditor from "@/components/HandEditor";
+import { getHand } from "@/server/settings";
 import LogoutButton from "@/components/LogoutButton";
 import SimulatedDateBanner from "@/components/SimulatedDateBanner";
 import { requireAdmin } from "@/server/auth";
@@ -12,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const user = await requireAdmin();
   const days = await listDaysFor(user);
+  const hand = await getHand();
   const opened = days.filter((d) => d.openedAt).length;
   const unlocked = days.filter((d) => d.unlocked).length;
   return (
@@ -30,7 +33,8 @@ export default async function AdminPage() {
         Shari abrió {opened} de {unlocked} días desbloqueados. Hora del servidor (La Paz):{" "}
         {new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/La_Paz" }).format(now())}.
       </p>
-      <AdminDays days={days} year={env.calendarYear} />
+      <HandEditor initial={hand} sample={days[0]} year={env.calendarYear} />
+      <AdminDays days={days} year={env.calendarYear} hand={hand} />
     </main>
   );
 }

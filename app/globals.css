@@ -389,8 +389,50 @@ a { color: var(--red); }
 /* ---------- Escena 2D ---------- */
 .scene2d { position: absolute; inset: 0; overflow: hidden; background: #fff; }
 .snow-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.scene2d-svg { position: absolute; inset: 64px 0 70px 0; width: 100%; height: calc(100% - 134px); }
+.scene2d-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gift2d { cursor: pointer; transition: opacity 0.2s; }
 .gift2d:hover { filter: brightness(1.06); }
 .veil2d { position: absolute; inset: 0; background: rgba(255, 250, 243, 0.78); }
 .focus2d { position: absolute; left: 50%; top: 38%; translate: -50% -50%; pointer-events: none; }
+
+/* ---------- Editor de la mano ---------- */
+.hand-editor { border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 18px; background: #fff; }
+.hand-editor h2 { margin: 0 0 4px; font: 700 20px/1.2 system-ui, sans-serif; }
+.hand-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; }
+.hand-preview { position: relative; max-width: 100%; overflow: hidden; }
+.hand-card { position: absolute; left: 0; border-radius: 8px; background: linear-gradient(135deg, #e9e3da, #cfc5b8); box-shadow: 0 10px 24px -14px rgba(0,0,0,.5); }
+.grip-dot { position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--red); background: rgba(255,255,255,.6); pointer-events: none; }
+@media (max-width: 760px) { .hand-grid { grid-template-columns: minmax(0, 1fr); } }
+.fire2d { animation: fire2d 0.9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes fire2d { 0% { transform: scale(1, 1); } 50% { transform: scale(1.06, 0.92); } 100% { transform: scale(0.95, 1.1); } }
+
+/* ---------- Cabecera y decoración de la escena ---------- */
+.scene-top { justify-content: flex-start; }
+.scene-deco { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.scene-holly { position: absolute; top: 6px; width: clamp(70px, 9vw, 120px); }
+.scene-holly.l { left: 4px; }
+.scene-holly.r { right: 4px; }
+.scene-head {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 3; text-align: center;
+  display: grid; justify-items: center; pointer-events: none; padding-top: 52px; width: min(96vw, 640px);
+}
+.scene-mistletoe { position: absolute; top: -4px; left: 50%; width: 70px; margin-left: -35px; transform-origin: 50% 0; animation: sway 6s ease-in-out infinite; }
+.scene-head h1 { margin: 0; color: var(--red); font-size: clamp(34px, 5vw, 56px); line-height: 1; text-shadow: 0 0 10px #fff, 0 0 3px #fff; }
+.scene-head .xmas { justify-content: center; margin: 6px 0 0; gap: 8px; }
+.scene-head .xmas-label { display: none; }
+.scene-head .xmas-cells { gap: 6px; max-width: 360px; width: min(86vw, 360px); }
+.scene-head .xmas-cell { padding: 5px 4px 4px; border-radius: 11px; }
+.scene-head .xmas-cell .v { font-size: clamp(22px, 3vw, 30px); }
+.scene-head .xmas-cell .l { font-size: 12px; }
+.scene-custom { position: absolute; z-index: 6; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); display: grid; justify-items: end; gap: 8px; }
+.custom-pop {
+  background: rgba(255, 255, 255, 0.97); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px;
+  display: flex; flex-wrap: wrap; gap: 6px; width: min(86vw, 300px); box-shadow: 0 14px 30px -18px rgba(0,0,0,.5);
+}
+.custom-label { width: 100%; font: 700 14px/1.2 system-ui, sans-serif; margin-top: 4px; }
+.custom-pop .chip { font-family: system-ui, sans-serif; }
+/* ambientes oscuros: textos claros */
+.scene.amb-salon .scene-hint, .scene.amb-exterior .scene-hint { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.scene.amb-salon .scene-head h1, .scene.amb-exterior .scene-head h1 { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.scene.amb-salon .veil2d, .scene.amb-exterior .veil2d { background: rgba(20, 14, 12, 0.62); }
+@media (max-width: 720px) { .scene-head { padding-top: 58px; } .scene-holly { width: 64px; } }

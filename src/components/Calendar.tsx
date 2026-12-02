@@ -7,6 +7,7 @@ import { MotifIcon } from "./Decor";
 import OpenModal from "./OpenModal";
 import { TILES } from "@/lib/layout";
 import { formatDayLong, type DayView } from "@/lib/calendar";
+import type { HandConfig } from "@/lib/hand";
 
 type Active = { view: DayView; origin: DOMRect | null; firstOpen: boolean };
 
@@ -20,7 +21,9 @@ export default function Calendar({
   year,
   isAdmin,
   serverNowIso,
+  hand,
 }: {
+  hand?: HandConfig;
   days: DayView[];
   year: number;
   isAdmin: boolean;
@@ -125,6 +128,7 @@ export default function Calendar({
       <AnimatePresence>
         {active && (
           <OpenModal
+            hand={hand}
             key={active.view.day}
             view={list.find((d) => d.day === active.view.day) ?? active.view}
             origin={active.origin}

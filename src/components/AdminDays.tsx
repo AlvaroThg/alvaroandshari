@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import OpenModal from "./OpenModal";
+import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 
 type Field = { k: string; label: string; kind?: "text" | "textarea" | "check"; placeholder?: string };
@@ -121,7 +122,7 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
   );
 }
 
-export default function AdminDays({ days, year }: { days: DayView[]; year: number }) {
+export default function AdminDays({ days, year, hand }: { days: DayView[]; year: number; hand?: HandConfig }) {
   const [preview, setPreview] = useState<DayView | null>(null);
   const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "short", timeStyle: "short", timeZone: "America/La_Paz" });
   return (
@@ -151,7 +152,7 @@ export default function AdminDays({ days, year }: { days: DayView[]; year: numbe
       ))}
       <AnimatePresence>
         {preview && (
-          <OpenModal key={`p${preview.day}`} view={preview} origin={null} firstOpen year={year} onClose={() => setPreview(null)} />
+          <OpenModal key={`p${preview.day}`} hand={hand} view={preview} origin={null} firstOpen year={year} onClose={() => setPreview(null)} />
         )}
       </AnimatePresence>
     </>

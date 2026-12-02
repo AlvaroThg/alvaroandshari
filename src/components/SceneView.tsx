@@ -3,9 +3,11 @@ import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import OpenModal from "./OpenModal";
-import { formatShort, parts, useServerNow } from "./Countdown";
-import { formatDayLong, type DayView } from "@/lib/calendar";
-import type { TreeConfig } from "@/lib/tree";
+import { ChristmasCountdown, formatShort, parts, useServerNow } from "./Countdown";
+import { Holly, Mistletoe } from "./Decor";
+import { formatDayLong, unlockAt, type DayView } from "@/lib/calendar";
+import { AMBIENTS, MODES, type TreeConfig } from "@/lib/tree";
+import type { HandConfig } from "@/lib/hand";
 
 const GiftScene2D = dynamic(() => import("./two/GiftScene2D"), { ssr: false });
 
@@ -17,22 +19,31 @@ const GiftScene = dynamic(() => import("./three/GiftScene"), {
 // Escena del árbol con los regalos: buscar, acercar, ver número y cuenta regresiva, y abrir.
 export default function SceneView({
   days,
-  tree,
+  tree: initialTree,
   year,
   serverNowIso,
   isAdmin,
-  ink = true,
   initialFocus = null,
+  hand,
+  onTreeChange,
 }: {
+  onTreeChange?: (t: TreeConfig) => void;
+  hand?: HandConfig;
   days: DayView[];
   tree: TreeConfig;
   year: number;
   serverNowIso: string;
   isAdmin: boolean;
-  ink?: boolean;
   initialFocus?: number | null;
 }) {
   const now = useServerNow(serverNowIso);
+  const [tree, setTree] = useState(initialTree);
+  const ink = tree.ink;
+  const [custom, setCustom] = useState(false);
+  const changeTree = (t: TreeConfig) => {
+    setTree(t);
+    onTreeChange?.(t);
+  };
   const [list, setList] = useState(days);
   const [focused, setFocused] = useState<number | null>(initialFocus);
   const [opening, setOpening] = useState<DayView | null>(null);
@@ -51,11 +62,55 @@ export default function SceneView({
   }, []);
 
   return (
-    <div className="scene">
+    <div className={`scene amb-${tree.ambient}`}>
       {tree.mode === "3d" ? (
         <GiftScene tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} />
       ) : (
         <GiftScene2D tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} />
+      )}
+
+      {/* decoración y cabecera comunes a todos los ambientes */}
+      <div className="scene-deco" aria-hidden="true">
+        <Holly className="scene-holly l" />
+        <Holly className="scene-holly r" flip />
+      </div>
+      {focused === null && !opening && (
+        <header className="scene-head">
+          <Mistletoe className="scene-mistletoe" />
+          <h1 className="script">Calendario de Adviento</h1>
+          <ChristmasCountdown targetIso={unlockAt(25, year).toISOString()} serverNowIso={serverNowIso} />
+        </header>
+      )}
+      {focused === null && !opening && (
+        <div className="scene-custom">
+          <button className="ghost" onClick={() => setCustom((v) => !v)} aria-expanded={custom}>
+            Personalizar
+          </button>
+          <AnimatePresence>
+            {custom && (
+              <motion.div className="custom-pop" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+                <div className="custom-label">Vista</div>
+                {(Object.keys(MODES) as TreeConfig["mode"][]).map((m) => (
+                  <button key={m} className={`chip ${tree.mode === m ? "on" : ""}`} onClick={() => changeTree({ ...tree, mode: m })}>
+                    {m === "2d" ? "2D" : "3D"}
+                  </button>
+                ))}
+                <div className="custom-label">Estilo del dibujo</div>
+                {[true, false].map((v) => (
+                  <button key={String(v)} className={`chip ${tree.ink === v ? "on" : ""}`} onClick={() => changeTree({ ...tree, ink: v })}>
+                    {v ? "Con contorno" : "Sin contorno"}
+                  </button>
+                ))}
+                <div className="custom-label">Ambiente</div>
+                {(Object.keys(AMBIENTS) as TreeConfig["ambient"][]).map((a) => (
+                  <button key={a} className={`chip ${tree.ambient === a ? "on" : ""}`} onClick={() => changeTree({ ...tree, ambient: a })}>
+                    {AMBIENTS[a]}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       )}
 
       {focused === null && <p className="scene-hint">{tree.mode === "3d" ? "Gira el árbol y busca tu regalo" : "Busca tu regalo bajo el árbol"}</p>}
@@ -94,6 +149,7 @@ export default function SceneView({
       <AnimatePresence>
         {opening && (
           <OpenModal
+            hand={hand}
             key={opening.day}
             view={list.find((d) => d.day === opening.day) ?? opening}
             origin={null}

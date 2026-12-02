@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Tree2D, { TREE2D } from "./Tree2D";
 import Gift2D, { GIFT_PX } from "./Gift2D";
 import Snow from "../Snow";
+import Ambient2D from "./Ambient2D";
 import { GIFTS, type GiftSpec } from "@/lib/gifts";
 import type { TreeConfig } from "@/lib/tree";
 import type { DayView } from "@/lib/calendar";
@@ -24,10 +25,31 @@ function useNarrow() {
   return narrow;
 }
 
-// Posición en pantalla a partir de la posición en el suelo (perspectiva simple).
-function place(g: GiftSpec, narrow: boolean) {
-  const kx = narrow ? 84 : 160;
-  return { x: VB_W / 2 + g.x * kx, y: GROUND + g.z * 26, s: (narrow ? 0.82 : 0.9) + g.z * 0.05 };
+// En 2D no se puede girar la escena: todos los regalos van en filas DELANTE del árbol,
+// mezclados (sin orden de número) y sin taparse entre sí.
+type Spot = { g: GiftSpec; x: number; y: number; s: number; row: number };
+function layout2D(narrow: boolean): Spot[] {
+  let seed = 77;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const order = [...GIFTS].sort(() => rand() - 0.5);
+  const s = narrow ? 0.74 : 0.9;
+  const rows = narrow ? [GROUND - 6, GROUND + 50, GROUND + 106, GROUND + 162] : [GROUND - 4, GROUND + 56, GROUND + 116];
+  const span = narrow ? [VB_W / 2 - 262, VB_W / 2 + 262] : [VB_W / 2 - 400, VB_W / 2 + 400];
+  const widthOf = (g: GiftSpec) => (g.w * GIFT_PX + g.d * GIFT_PX * 0.32 * 0.75 + 14) * s;
+  const perRow = Math.ceil(order.length / rows.length);
+  const out: Spot[] = [];
+  rows.forEach((y, ri) => {
+    const items = order.slice(ri * perRow, (ri + 1) * perRow);
+    const total = items.reduce((a, g) => a + widthOf(g), 0);
+    const gap = Math.max(4, (span[1] - span[0] - total) / (items.length + 1));
+    let x = span[0] + gap;
+    items.forEach((g) => {
+      const w = widthOf(g);
+      out.push({ g, x: x + w / 2 - 6 * s, y: y + (rand() - 0.5) * 8, s: s * (1 + ri * 0.04), row: ri });
+      x += w + gap;
+    });
+  });
+  return out;
 }
 
 export default function GiftScene2D({
@@ -60,12 +82,9 @@ export default function GiftScene2D({
     [days],
   );
   const viewOf = (day: number) => days.find((d) => d.day === day);
-  // de atrás hacia adelante; los que están detrás del árbol se dibujan antes que él
-  const sorted = useMemo(() => [...GIFTS].sort((a, b) => a.z - b.z), []);
-  const behind = (g: GiftSpec) => g.z < -0.2 && Math.abs(g.x) < 1.4;
+  const spots = useMemo(() => layout2D(narrow), [narrow]);
 
-  const renderGift = (g: GiftSpec) => {
-    const p = place(g, narrow);
+  const renderGift = ({ g, ...p }: Spot) => {
     const v = viewOf(g.day);
     const opened = !!v?.openedAt && !!v?.unlocked;
     return (
@@ -92,19 +111,19 @@ export default function GiftScene2D({
   // mismo factor para todos: un regalo el doble de grande se ve el doble de grande
   const focusScale = unit / GIFT_PX;
   const origin = focused ? rects.current.get(focused) : undefined;
-  const vb = narrow ? `225 -40 550 ${VB_H + 60}` : `0 -40 ${VB_W} ${VB_H + 60}`;
+  // margen arriba para la cabecera (título y cuenta regresiva) y abajo para el texto de ayuda
+  const vb = narrow ? `225 -230 550 ${VB_H + 460}` : `0 -220 ${VB_W} ${VB_H + 360}`;
 
   return (
-    <div className="scene2d">
-      <Snow count={60} className="snow-scene" />
+    <div className={`scene2d amb-${tree.ambient}`}>
       <svg className="scene2d-svg" viewBox={vb} preserveAspectRatio="xMidYMid meet" onClick={(e) => e.target === e.currentTarget && focused !== null && onClear()}>
-        <ellipse cx={VB_W / 2} cy={GROUND + 6} rx={480} ry={90} fill="#f3f6fa" />
-        {sorted.filter(behind).map(renderGift)}
-        <g transform={`translate(${VB_W / 2 - (TREE2D.w * TREE_S) / 2} ${GROUND - (TREE2D.skirt + TREE2D.top) * TREE_S}) scale(${TREE_S})`}>
+        <Ambient2D kind={tree.ambient} narrow={narrow} ink={ink} ground={GROUND} cx={VB_W / 2} />
+        <g pointerEvents="none" transform={`translate(${VB_W / 2 - (TREE2D.w * TREE_S) / 2} ${GROUND - (TREE2D.skirt + TREE2D.top) * TREE_S}) scale(${TREE_S})`}>
           <Tree2D config={tree} photos={photos} ink={ink} width={TREE2D.w} height={TREE2D.h + TREE2D.top} />
         </g>
-        {sorted.filter((g) => !behind(g)).map(renderGift)}
+        {spots.map(renderGift)}
       </svg>
+      {tree.ambient !== "salon" && <Snow count={60} className="snow-scene" />}
 
       <AnimatePresence>
         {focusSpec && (

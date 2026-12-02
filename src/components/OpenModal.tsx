@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Hand, HAND_VIEWBOX, MotifIcon } from "./Decor";
+import { MotifIcon } from "./Decor";
+import { DEFAULT_HAND, type HandConfig } from "@/lib/hand";
 import { BackContent } from "./Backs";
 import { TILES } from "@/lib/layout";
 import { formatDayLong, type DayView } from "@/lib/calendar";
@@ -45,7 +46,9 @@ export default function OpenModal({
   year,
   onClose,
   onOpened,
+  hand = DEFAULT_HAND,
 }: {
+  hand?: HandConfig;
   view: DayView;
   origin: DOMRect | null;
   firstOpen: boolean;
@@ -63,11 +66,11 @@ export default function OpenModal({
   const s = computeSize(view, vp.w, vp.h);
   const spec = TILES[view.day];
 
-  // Medidas de la mano: el punto de agarre (gripX) coincide con el borde derecho de la foto.
+  // Medidas de la mano (foto): su punto de agarre (gx, gy) se coloca sobre el borde derecho de la foto.
   const narrow = vp.w < 600;
-  const handH = narrow ? s.H * 0.34 : Math.min(s.H * 0.42, 250);
-  const handW = (handH * HAND_VIEWBOX.w) / HAND_VIEWBOX.h;
-  const gripOffset = (handW * HAND_VIEWBOX.gripX) / HAND_VIEWBOX.w;
+  const handH = s.H * hand.h;
+  const handW = handH * hand.aspect;
+  const gripOffset = handW * hand.gx;
 
   // Desde dónde vuela la foto (el bloque pulsado) hacia el centro.
   const from = origin
@@ -205,11 +208,11 @@ export default function OpenModal({
           {(phase === "hand" || phase === "flip" || phase === "release") && (
             <motion.div
               className="hand"
-              style={{ width: handW, height: handH, left: s.W - gripOffset, top: s.H * 0.5 - handH * 0.66 }}
-              initial={{ x: 240, y: 24, opacity: 0, rotate: 8 }}
+              style={{ width: handW, height: handH, left: s.W - gripOffset, top: s.H * 0.5 - handH * hand.gy }}
+              initial={{ x: 220, y: 140, opacity: 0, rotate: 10 }}
               animate={
                 phase === "release"
-                  ? { x: -140, y: 70, opacity: 0, rotate: -6 }
+                  ? { x: -160, y: 160, opacity: 0, rotate: -8 }
                   : { x: 0, y: 0, opacity: 1, rotate: 0 }
               }
               transition={phase === "release" ? { duration: 0.65, ease: "easeIn" } : { duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -224,10 +227,11 @@ export default function OpenModal({
                   y: handLift,
                   scaleX: handScaleX,
                   scaleY: handScaleY,
-                  transformOrigin: `${(HAND_VIEWBOX.gripX / HAND_VIEWBOX.w) * 100}% 66%`,
+                  transformOrigin: `${hand.gx * 100}% ${hand.gy * 100}%`,
                 }}
               >
-                <Hand />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={hand.src} alt="" draggable={false} style={{ width: "100%", height: "100%", display: "block", filter: "drop-shadow(0 10px 14px rgba(42,27,24,.28))", WebkitMaskImage: "linear-gradient(to bottom, #000 72%, transparent 98%)", maskImage: "linear-gradient(to bottom, #000 72%, transparent 98%)" }} />
               </motion.div>
             </motion.div>
           )}

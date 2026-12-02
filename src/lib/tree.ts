@@ -1,6 +1,7 @@
 // Configuración del árbol que Shari arma el día 4 (compartida por servidor y navegador).
 
 export type Mode = "2d" | "3d";
+export type Ambient = "estudio" | "salon" | "exterior";
 export type Palette = "clasica" | "nieve" | "rosa" | "esmeralda" | "morado" | "vintage";
 export type Finish = "brillo" | "mate" | "mixto";
 export type Lights = "calidas" | "multicolor" | "blancas" | "ninguna";
@@ -9,6 +10,8 @@ export type Extra = "guirnalda" | "lazos" | "bastones" | "pinas" | "nieve" | "po
 
 export type TreeConfig = {
   mode: Mode; // 2D (ilustración) o 3D: define cómo se ve toda la página después del día 4
+  ambient: Ambient; // fondo/escenario: estudio blanco, salón con chimenea o exterior nevado
+  ink: boolean; // contorno de tinta (línea oscura alrededor de cada pieza) o ilustración suave sin línea
   palette: Palette;
   finish: Finish;
   lights: Lights;
@@ -18,6 +21,8 @@ export type TreeConfig = {
 
 export const DEFAULT_TREE: TreeConfig = {
   mode: "3d",
+  ambient: "estudio",
+  ink: true,
   palette: "clasica",
   finish: "mixto",
   lights: "calidas",
@@ -35,6 +40,12 @@ export const PALETTES: Record<Palette, { label: string; colors: string[] }> = {
 };
 
 export const MODES: Record<Mode, string> = { "2d": "Árbol en 2D (ilustración)", "3d": "Árbol en 3D" };
+
+export const AMBIENTS: Record<Ambient, string> = {
+  estudio: "Estudio blanco con nieve",
+  salon: "Salón acogedor con chimenea",
+  exterior: "Exterior nevado de noche",
+};
 
 export const FINISHES: Record<Finish, string> = { brillo: "Brillantes", mate: "Mate", mixto: "Mezcla" };
 
@@ -69,6 +80,7 @@ export function parseTreeConfig(v: unknown): TreeConfig | null {
   const inKeys = <T extends string>(x: unknown, rec: Record<T, unknown>): x is T => typeof x === "string" && x in rec;
   if (!inKeys(o.palette, PALETTES) || !inKeys(o.finish, FINISHES) || !inKeys(o.lights, LIGHTS) || !inKeys(o.topper, TOPPERS)) return null;
   const mode: Mode = o.mode === "2d" ? "2d" : "3d";
+  const ambient: Ambient = o.ambient === "salon" || o.ambient === "exterior" ? o.ambient : "estudio";
   const extras = Array.isArray(o.extras) ? o.extras.filter((e): e is Extra => inKeys(e, EXTRAS)) : [];
-  return { mode, palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
+  return { mode, ambient, ink: o.ink !== false, palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
 }

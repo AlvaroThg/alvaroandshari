@@ -7,6 +7,7 @@ import { Holly, Mistletoe, Tree } from "@/components/Decor";
 import { requireUser } from "@/server/auth";
 import { listDaysFor } from "@/server/days";
 import { now } from "@/server/clock";
+import { getHand } from "@/server/settings";
 import { env } from "@/server/env";
 import { unlockAt } from "@/lib/calendar";
 import { ChristmasCountdown } from "@/components/Countdown";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const user = await requireUser();
   const days = await listDaysFor(user);
+  const hand = await getHand();
   const serverNow = now().toISOString();
   const christmas = unlockAt(25, env.calendarYear).toISOString();
 
@@ -44,7 +46,7 @@ export default async function Home() {
 
       <ChristmasCountdown targetIso={christmas} serverNowIso={serverNow} />
 
-      <Calendar days={days} year={env.calendarYear} isAdmin={user.role === "admin"} serverNowIso={serverNow} />
+      <Calendar days={days} year={env.calendarYear} isAdmin={user.role === "admin"} serverNowIso={serverNow} hand={hand} />
 
       <p className="foot">
         Un bloque nuevo cada medianoche.<br />

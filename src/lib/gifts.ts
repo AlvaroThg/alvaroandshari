@@ -62,10 +62,10 @@ function buildGifts(): GiftSpec[] {
     const paper = big ? "estrellas" : PAPERS[Math.floor(r() * PAPERS.length)];
     const rad = Math.max(w, d) * 0.72;
 
-    // Buscar un sitio libre alrededor del árbol (bajo las ramas solo caben regalos bajitos).
+    // Buscar un sitio libre alrededor del árbol, siempre fuera de las ramas (r ≥ 1.7) para que se vean y se puedan tocar.
     let x = 0, z = 0, ok = false;
-    for (let tries = 0; tries < 400 && !ok; tries++) {
-      const dist = (h < 0.3 ? 0.55 : 1.55) + r() * (h < 0.3 ? 2.1 : 1.35);
+    for (let tries = 0; tries < 600 && !ok; tries++) {
+      const dist = 1.7 + rad + r() * (1.15 + tries * 0.004); // si no cabe, el anillo crece poco a poco
       const a = r() * Math.PI * 2;
       x = Math.cos(a) * dist;
       z = Math.sin(a) * dist;

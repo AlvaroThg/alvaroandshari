@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
+import Ambient3D from "./Ambient3D";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import ChristmasTree from "./ChristmasTree";
@@ -15,6 +16,8 @@ import type { DayView } from "@/lib/calendar";
 // o más pequeño según su tamaño real (los muy grandes se alejan un poco para que quepan).
 const focusDist = (s: GiftSpec) => 2.5 + Math.max(s.w, s.h, s.d) * 1.1;
 const FOCUS_DIST = 2.5;
+// altura a la que mira la cámara (más alta = árbol más abajo en pantalla, deja sitio a la cabecera)
+const TARGET_Y = 2.05;
 
 const tmpV = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -97,9 +100,9 @@ function GiftNode({
 }
 
 // Velo blanco entre el regalo elegido y el resto de la escena.
-function Veil({ on, onTap }: { on: boolean; onTap: () => void }) {
+function Veil({ on, onTap, dark }: { on: boolean; onTap: () => void; dark: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#fffaf3", transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: dark ? "#140e0c" : "#fffaf3", transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false }), [dark]);
   const { camera } = useThree();
   useFrame((_, dt) => {
     const m = ref.current;
@@ -163,9 +166,9 @@ function Controls({ enabled }: { enabled: boolean }) {
   const { camera, size } = useThree();
   const portrait = size.width / size.height < 0.85;
   useEffect(() => {
-    const dist = portrait ? 12.5 : 8.1;
-    const dir = camera.position.clone().sub(new THREE.Vector3(0, 1.3, 0)).normalize();
-    camera.position.copy(new THREE.Vector3(0, 1.3, 0).addScaledVector(dir, dist));
+    const dist = portrait ? 14.5 : 10.2;
+    const dir = camera.position.clone().sub(new THREE.Vector3(0, TARGET_Y, 0)).normalize();
+    camera.position.copy(new THREE.Vector3(0, TARGET_Y, 0).addScaledVector(dir, dist));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portrait]);
   useEffect(() => {
@@ -181,11 +184,11 @@ function Controls({ enabled }: { enabled: boolean }) {
   return (
     <OrbitControls
       ref={ref}
-      target={[0, 1.3, 0]}
+      target={[0, TARGET_Y, 0]}
       enabled={enabled}
       enablePan={false}
       minDistance={4.2}
-      maxDistance={portrait ? 14 : 9.5}
+      maxDistance={portrait ? 16 : 12}
       minPolarAngle={Math.PI * 0.22}
       maxPolarAngle={Math.PI * 0.47}
       autoRotateSpeed={0.5}
@@ -216,15 +219,14 @@ export default function GiftScene({
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ position: [0, 2.9, 7.6], fov: 40 }}
+      camera={{ position: [0, 6.2, 8.2], fov: 40 }}
       gl={{ antialias: true, toneMapping: THREE.NoToneMapping }}
-      onCreated={({ gl }) => gl.setClearColor("#ffffff")}
       onPointerMissed={() => focused !== null && onClear()}
     >
-      <ambientLight intensity={0.9} color="#fff6ea" />
-      <directionalLight position={[3.5, 6, 5]} intensity={2.1} color="#fff3df" />
-      <directionalLight position={[-4, 2, -3]} intensity={0.35} color="#dfe9ff" />
-      <ChristmasTree config={tree} photos={photos} ink={ink} />
+      <Ambient3D kind={tree.ambient} ink={ink} />
+      <group onClick={(e) => e.stopPropagation()}>
+        <ChristmasTree config={tree} photos={photos} ink={ink} />
+      </group>
       {GIFTS.map((g) => (
         <GiftNode
           key={g.day}
@@ -236,13 +238,8 @@ export default function GiftScene({
           onPick={onPick}
         />
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[20, 64]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
-      </mesh>
-      <ContactShadows position={[0, 0.005, 0]} opacity={0.32} scale={9} blur={2.2} far={3} resolution={512} color="#5a3a2a" />
-      <SnowFall />
-      <Veil on={focused !== null} onTap={onClear} />
+      {tree.ambient !== "salon" && <SnowFall />}
+      <Veil on={focused !== null} onTap={onClear} dark={tree.ambient !== "estudio"} />
       <Controls enabled={focused === null} />
     </Canvas>
   );
