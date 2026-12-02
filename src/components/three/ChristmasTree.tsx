@@ -10,11 +10,11 @@ import { LIGHTS, PALETTES, type TreeConfig } from "@/lib/tree";
 // Árbol estilo dibujo animado: pisos redondeados con bordes festoneados, sombreado plano (toon)
 // y contorno de tinta opcional.
 
-const INK = "#2b1a12";
+export const INK = "#2b1a12";
 
 // ---- sombreado plano en 3 tonos ----
 let gradient: THREE.DataTexture | null = null;
-function toonGradient() {
+export function toonGradient() {
   if (gradient) return gradient;
   const data = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]);
   gradient = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
@@ -309,7 +309,7 @@ function Garland({ ink }: { ink: boolean }) {
   );
 }
 
-function Bow({ color = "#c8102e", scale = 1, ink }: { color?: string; scale?: number; ink: boolean }) {
+export function Bow({ color = "#c8102e", scale = 1, ink }: { color?: string; scale?: number; ink: boolean }) {
   const mat = toon(color);
   const o = ink ? <Outlines thickness={1.4} color={INK} /> : null;
   return (

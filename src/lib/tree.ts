@@ -1,5 +1,6 @@
 // Configuración del árbol que Shari arma el día 4 (compartida por servidor y navegador).
 
+export type Mode = "2d" | "3d";
 export type Palette = "clasica" | "nieve" | "rosa" | "esmeralda" | "morado" | "vintage";
 export type Finish = "brillo" | "mate" | "mixto";
 export type Lights = "calidas" | "multicolor" | "blancas" | "ninguna";
@@ -7,6 +8,7 @@ export type Topper = "estrella" | "belen" | "cristal" | "lazo" | "corazon";
 export type Extra = "guirnalda" | "lazos" | "bastones" | "pinas" | "nieve" | "polaroids";
 
 export type TreeConfig = {
+  mode: Mode; // 2D (ilustración) o 3D: define cómo se ve toda la página después del día 4
   palette: Palette;
   finish: Finish;
   lights: Lights;
@@ -15,6 +17,7 @@ export type TreeConfig = {
 };
 
 export const DEFAULT_TREE: TreeConfig = {
+  mode: "3d",
   palette: "clasica",
   finish: "mixto",
   lights: "calidas",
@@ -30,6 +33,8 @@ export const PALETTES: Record<Palette, { label: string; colors: string[] }> = {
   morado: { label: "Morado y dorado", colors: ["#5b2a86", "#7d3fb0", "#d4a640", "#b48ad6", "#3e1a5e"] },
   vintage: { label: "Vintage multicolor", colors: ["#b3122b", "#2f6b3a", "#d4a640", "#2f4f8f", "#f3ead6"] },
 };
+
+export const MODES: Record<Mode, string> = { "2d": "Árbol en 2D (ilustración)", "3d": "Árbol en 3D" };
 
 export const FINISHES: Record<Finish, string> = { brillo: "Brillantes", mate: "Mate", mixto: "Mezcla" };
 
@@ -63,6 +68,7 @@ export function parseTreeConfig(v: unknown): TreeConfig | null {
   const o = v as Record<string, unknown>;
   const inKeys = <T extends string>(x: unknown, rec: Record<T, unknown>): x is T => typeof x === "string" && x in rec;
   if (!inKeys(o.palette, PALETTES) || !inKeys(o.finish, FINISHES) || !inKeys(o.lights, LIGHTS) || !inKeys(o.topper, TOPPERS)) return null;
+  const mode: Mode = o.mode === "2d" ? "2d" : "3d";
   const extras = Array.isArray(o.extras) ? o.extras.filter((e): e is Extra => inKeys(e, EXTRAS)) : [];
-  return { palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
+  return { mode, palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
 }

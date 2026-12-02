@@ -1,7 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { DEFAULT_TREE, EXTRAS, FINISHES, LIGHTS, PALETTES, TOPPERS, type Extra, type TreeConfig } from "@/lib/tree";
+import { DEFAULT_TREE, EXTRAS, FINISHES, LIGHTS, MODES, PALETTES, TOPPERS, type Extra, type TreeConfig } from "@/lib/tree";
+import Tree2D from "./two/Tree2D";
 
 const TreeStage = dynamic(() => import("./three/TreeStage"), { ssr: false, loading: () => <p>Cargando árbol…</p> });
 
@@ -29,9 +30,10 @@ export default function TreeLab({ photos }: { photos: string[] }) {
   return (
     <div className="lab">
       <div className="lab-stage" data-ready="1">
-        <TreeStage config={cfg} photos={photos} ink={ink} />
+        {cfg.mode === "3d" ? <TreeStage config={cfg} photos={photos} ink={ink} /> : <Tree2D className="tree2d" config={cfg} photos={photos} ink={ink} />}
       </div>
       <div className="lab-panel">
+        <Group label="Modelo" options={MODES} value={cfg.mode} onChange={(mode) => setCfg({ ...cfg, mode })} />
         <fieldset className="lab-group">
           <legend>Estilo de dibujo</legend>
           <button type="button" className={`chip ${ink ? "on" : ""}`} aria-pressed={ink} onClick={() => setInk(true)}>Dibujo animado (con contorno)</button>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Calendar from "@/components/Calendar";
 import Snow from "@/components/Snow";
+import SimulatedDateBanner from "@/components/SimulatedDateBanner";
 import LogoutButton from "@/components/LogoutButton";
 import { Holly, Mistletoe, Tree } from "@/components/Decor";
 import { requireUser } from "@/server/auth";
@@ -20,6 +21,7 @@ export default async function Home() {
 
   return (
     <main className="page">
+      <SimulatedDateBanner />
       <Snow />
       <Mistletoe className="mistletoe" />
       <Holly className="holly-corner l" />

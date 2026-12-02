@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AdminDays from "@/components/AdminDays";
 import LogoutButton from "@/components/LogoutButton";
+import SimulatedDateBanner from "@/components/SimulatedDateBanner";
 import { requireAdmin } from "@/server/auth";
 import { listDaysFor } from "@/server/days";
 import { env } from "@/server/env";
@@ -15,10 +16,13 @@ export default async function AdminPage() {
   const unlocked = days.filter((d) => d.unlocked).length;
   return (
     <main className="admin">
+      <SimulatedDateBanner />
       <div className="actions" style={{ justifyContent: "space-between" }}>
         <h1>Panel de Alvaro</h1>
         <div className="actions">
           <Link className="ghost" href="/">Ver calendario</Link>
+          <Link className="ghost" href="/admin/arbol">Laboratorio del árbol</Link>
+          <Link className="ghost" href="/admin/escena">Escena de regalos (prueba)</Link>
           <LogoutButton />
         </div>
       </div>

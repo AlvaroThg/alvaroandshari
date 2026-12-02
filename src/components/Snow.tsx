@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 
 // Nieve suave sobre fondo blanco (copos gris azulado y algún destello dorado).
-export default function Snow({ count = 70 }: { count?: number }) {
+export default function Snow({ count = 70, className = "snow" }: { count?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -58,5 +58,5 @@ export default function Snow({ count = 70 }: { count?: number }) {
     };
   }, [count]);
 
-  return <canvas ref={ref} className="snow" aria-hidden="true" />;
+  return <canvas ref={ref} className={className} aria-hidden="true" />;
 }
