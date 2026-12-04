@@ -431,9 +431,9 @@ a { color: var(--red); }
 .custom-label { width: 100%; font: 700 14px/1.2 system-ui, sans-serif; margin-top: 4px; }
 .custom-pop .chip { font-family: system-ui, sans-serif; }
 /* ambientes oscuros: textos claros */
-.scene.amb-salon .scene-hint, .scene.amb-exterior .scene-hint { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
-.scene.amb-salon .scene-head h1, .scene.amb-exterior .scene-head h1 { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.scene.amb-salon .veil2d, .scene.amb-exterior .veil2d { background: rgba(20, 14, 12, 0.62); }
+.scene.amb-salon .scene-hint, .scene.amb-ciudad .scene-hint { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.scene.amb-salon .scene-head h1, .scene.amb-ciudad .scene-head h1 { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.scene.amb-salon .veil2d, .scene.amb-ciudad .veil2d { background: rgba(20, 14, 12, 0.62); }
 @media (max-width: 720px) { .scene-head { padding-top: 58px; } .scene-holly { width: 64px; } }
 .btn-tree {
   display: inline-block; background: var(--green); color: #fff; text-decoration: none; border-radius: 999px;
@@ -450,7 +450,8 @@ a { color: var(--red); }
     linear-gradient(transparent 72%, #f1e4cc 72% 84%, #8a5a35 84%),
     repeating-linear-gradient(90deg, #1f4d36 0 28px, #245a40 28px 56px);
 }
-.builder.amb-exterior .builder-preview { background: linear-gradient(#081028 0%, #3a4f8a 70%, #e3ebf7 70%, #f2f6fc 100%); }
+.builder.amb-ciudad .builder-preview { background: linear-gradient(#081028 0%, #3a4f8a 70%, #e3ebf7 70%, #f2f6fc 100%); }
+.builder.amb-bosque .builder-preview { background: linear-gradient(#cfe3f3 0%, #e6f0f8 66%, #f6f9fd 66%); }
 .builder-tree2d { position: absolute; inset: 4% 6% 2%; width: 88%; height: 94%; }
 .builder-holly { position: absolute; top: 8px; width: 90px; z-index: 2; }
 .builder-holly.l { left: 8px; }
@@ -500,3 +501,54 @@ a { color: var(--red); }
 }
 .custom-link { width: 100%; margin-top: 6px; font: 600 14px/1.3 system-ui, sans-serif; color: var(--green-2); }
 .tree-summary { margin: 0 0 12px; padding-left: 18px; line-height: 1.7; }
+
+/* ---------- Foto ampliada desde el árbol ---------- */
+.photo2d { cursor: zoom-in; }
+.photo-lightbox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20, 14, 12, 0.72); padding: 20px; cursor: zoom-out; }
+.photo-lightbox figure { margin: 0; background: #fff; padding: 14px 14px 6px; border-radius: 6px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); max-width: min(92vw, 640px); }
+.photo-lightbox img { display: block; max-width: 100%; max-height: 72svh; object-fit: contain; border-radius: 2px; }
+.photo-lightbox figcaption { text-align: center; color: var(--red); font-size: 36px; line-height: 1.3; }
+
+/* ---------- Animaciones de los escenarios 2D ---------- */
+.tail2d { animation: tail2d 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 50%; }
+@keyframes tail2d { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+.wag2d { animation: wag2d 0.35s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 0% 100%; }
+@keyframes wag2d { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+.bob2d { animation: bob2d 2.6s ease-in-out infinite; }
+@keyframes bob2d { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.nod2d { animation: nod2d 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes nod2d { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+.graze2d { animation: graze2d 7s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 100%; }
+@keyframes graze2d { 0%, 60%, 100% { transform: rotate(0); } 70%, 90% { transform: rotate(48deg); } }
+.hop2d { animation: hop2d 1.4s ease-in-out infinite; }
+@keyframes hop2d { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(-16px); } }
+.fly2d { animation: fly2d 22s linear infinite; }
+@keyframes fly2d { 0% { transform: translate(0, 0); } 25% { transform: translate(450px, -30px); } 50% { transform: translate(900px, 10px); } 75% { transform: translate(1350px, -25px); } 100% { transform: translate(1800px, 0); } }
+.flap2d { animation: flap2d 0.28s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes flap2d { from { transform: scaleY(1); } to { transform: scaleY(-0.5); } }
+.legL2d { animation: legs2d 0.5s ease-in-out infinite alternate; }
+.legR2d { animation: legs2d 0.5s ease-in-out infinite alternate-reverse; }
+@keyframes legs2d { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.drive2d { animation: drive2d 14s linear infinite; }
+@keyframes drive2d { from { transform: translateX(-800px); } to { transform: translateX(1800px); } }
+.walk2dA { animation: walk2dA 26s linear infinite alternate; }
+@keyframes walk2dA { from { transform: translateX(-420px); } to { transform: translateX(200px); } }
+.walk2dB { animation: walk2dB 30s linear infinite alternate; }
+@keyframes walk2dB { from { transform: translateX(1300px); } to { transform: translateX(640px); } }
+.walk2dC { animation: walk2dC 34s linear infinite alternate; }
+@keyframes walk2dC { from { transform: translateX(780px); } to { transform: translateX(1350px); } }
+.skate2dA { animation: skate2d 6s ease-in-out infinite alternate; }
+.skate2dB { animation: skate2d 7.5s ease-in-out infinite alternate-reverse; }
+@keyframes skate2d { from { transform: translate(-120px, -6px); } to { transform: translate(120px, 8px); } }
+.smoke2d { animation: smoke2d 4s ease-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes smoke2d { 0% { transform: translate(0, 0) scale(0.5); opacity: 0.8; } 100% { transform: translate(18px, -90px) scale(1.8); opacity: 0; } }
+.ice2d { animation: ice2d 20s linear infinite; }
+@keyframes ice2d { from { transform: translateX(-500px); } to { transform: translateX(1500px); } }
+.tvglow2d { animation: tvglow2d 3s ease-in-out infinite; }
+@keyframes tvglow2d { 0%, 100% { fill: #ffb070; } 33% { fill: #ffd28a; } 66% { fill: #ff8a6a; } }
+.ovenglow2d { animation: tvglow2d 2s ease-in-out infinite; }
+.train2d { animation: train2d 24s linear infinite; }
+@keyframes train2d { from { transform: translateX(-700px); } to { transform: translateX(1800px); } }
+/* el texto de ayuda se desvanece para no tapar a los animales del primer plano */
+.scene-hint { animation: hintfade 1.2s ease 7s forwards; }
+@keyframes hintfade { to { opacity: 0; visibility: hidden; } }

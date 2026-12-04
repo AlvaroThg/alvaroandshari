@@ -1,6 +1,6 @@
 "use client";
 import { useId, useMemo } from "react";
-import { LIGHTS, PALETTES, type Extra, type TreeConfig } from "@/lib/tree";
+import { LIGHTS, PALETTES, RIBBONS, type Extra, type TreeConfig } from "@/lib/tree";
 
 // Árbol de Navidad en 2D (ilustración SVG), mismo estilo dibujo que el 3D.
 // Distribución SIMÉTRICA: cada piso tiene huecos repartidos a igual distancia y reflejados
@@ -87,7 +87,18 @@ export function Bow2D({ x, y, s = 1, color = "#c8102e", ink }: { x: number; y: n
 
 type Slot = { x: number; y: number; dist: number; tier: number; kind: "ball" | Extra; r: number; hang: boolean };
 
-const ADORNOS: Extra[] = ["lazos", "bastones", "pinas", "polaroids"];
+// las fotos no van en los huecos: van en guirnaldas propias (hasta 25)
+const ADORNOS: Extra[] = ["lazos", "bastones", "pinas"];
+// cuántas fotos caben en la guirnalda de cada piso (de abajo arriba)
+const PHOTO_CAPS = [8, 7, 6, 4];
+function allocate(n: number, caps: number[]) {
+  const total = caps.reduce((x, y) => x + y, 0), k = Math.min(n, total);
+  const raw = caps.map((c) => (k * c) / total), out = raw.map(Math.floor);
+  let left = k - out.reduce((x, y) => x + y, 0);
+  raw.map((r, i) => [r - Math.floor(r), i] as const).sort((p, q) => q[0] - p[0]).forEach(([, i]) => { if (left > 0 && out[i] < caps[i]) { out[i]++; left--; } });
+  return out;
+}
+const dayOf = (u: string) => Number(u.match(/\/api\/days\/(\d+)\//)?.[1] ?? 0);
 
 export default function Tree2D({
   config,
@@ -96,7 +107,9 @@ export default function Tree2D({
   className,
   width,
   height,
+  onPhoto,
 }: {
+  onPhoto?: (day: number) => void;
   config: TreeConfig;
   photos?: string[];
   ink?: boolean;
@@ -111,6 +124,10 @@ export default function Tree2D({
   const colors = PALETTES[config.palette].colors;
   const lightColors = LIGHTS[config.lights].colors;
   const extrasOn = ADORNOS.filter((e) => config.extras.includes(e));
+  const ribbon = RIBBONS[config.ribbon]?.color ?? "#e3b740";
+  const bowColor = config.ribbon === "dorado" ? "#c8102e" : ribbon;
+  const photoCounts = config.extras.includes("polaroids") ? [...allocate(photos.length, PHOTO_CAPS), 0] : [0, 0, 0, 0, 0];
+  const photoStart = photoCounts.map((_, i) => photoCounts.slice(0, i).reduce((x, y) => x + y, 0));
 
   // Huecos simétricos: una fila por piso + bolas colgando de lóbulos alternos (en espejo).
   const slots = useMemo(() => {
@@ -180,7 +197,7 @@ export default function Tree2D({
       );
     }
     const flip = s.x < CX ? -1 : 1; // los adornos se reflejan en el lado izquierdo
-    if (s.kind === "lazos") return <Bow2D key={`s${i}`} x={s.x} y={s.y - 4} s={0.85} ink={ink} />;
+    if (s.kind === "lazos") return <Bow2D key={`s${i}`} x={s.x} y={s.y - 4} s={0.85} ink={ink} color={bowColor} />;
     if (s.kind === "bastones")
       return (
         <g key={`s${i}`} transform={`translate(${s.x} ${s.y}) scale(${flip} 1)`}>
@@ -227,9 +244,9 @@ export default function Tree2D({
           <stop offset="0" stopColor="#ffe9a8" stopOpacity="0.9" />
           <stop offset="1" stopColor="#ffe9a8" stopOpacity="0" />
         </radialGradient>
-        {photos.slice(0, 8).map((u, i) => (
+        {photos.slice(0, 25).map((u, i) => (
           <pattern key={i} id={`ph${uid}${i}`} patternUnits="objectBoundingBox" width="1" height="1">
-            <image href={u} width="24" height="24" preserveAspectRatio="xMidYMid slice" />
+            <image href={u} width="22" height="22" preserveAspectRatio="xMidYMid slice" />
           </pattern>
         ))}
       </defs>
@@ -249,17 +266,45 @@ export default function Tree2D({
           <path d={edgePath(t, -7)} fill="none" stroke="rgba(10,50,25,.3)" strokeWidth={9} clipPath={`url(#clip${uid}${ti})`} />
           {has("nieve") && <path d={edgePath(t, -5)} fill="none" stroke="#ffffff" strokeWidth={10} clipPath={`url(#clip${uid}${ti})`} />}
           {ink && <path d={tierPath(t)} fill="none" {...stroke} />}
-          {has("guirnalda") && ti < TOP && (() => {
+          {has("guirnalda") && ti < TOP && !(photoCounts[ti] > 0) && (() => {
             const k = 0.5, y = t.yTop + (t.yBot - t.yTop) * k, hw = halfAt(t, k) * 1.02;
             const d = `M${CX - hw},${y - 6} Q${CX},${y + 22} ${CX + hw},${y - 6}`;
             return (
               <>
                 {ink && <path d={d} fill="none" stroke={INK} strokeWidth={8} strokeLinecap="round" />}
-                <path d={d} fill="none" stroke="#e3b740" strokeWidth={5} strokeLinecap="round" />
+                <path d={d} fill="none" stroke={ribbon} strokeWidth={5} strokeLinecap="round" />
               </>
             );
           })()}
           {slots.filter((s) => s.tier === ti).map(renderSlot)}
+          {photoCounts[ti] > 0 && (() => {
+            const k = 0.42, y = t.yTop + (t.yBot - t.yTop) * k, hw = halfAt(t, k) * 0.98;
+            const n = photoCounts[ti], sag = 14;
+            const first = photoStart[ti];
+            const yAt = (x: number) => y + sag * (1 - ((x - CX) / hw) ** 2);
+            return (
+              <g>
+                <path d={`M${CX - hw},${y} Q${CX},${y + 2 * sag} ${CX + hw},${y}`} fill="none" stroke="#9c7a4e" strokeWidth={1.6} />
+                {Array.from({ length: n }, (_, j) => {
+                  const x = CX - hw + ((j + 0.5) / n) * 2 * hw;
+                  const py = yAt(x);
+                  const u = photos[first + j];
+                  return (
+                    <g
+                      key={j}
+                      className="photo2d"
+                      transform={`translate(${x} ${py}) rotate(${(j % 2 ? 1 : -1) * 5})`}
+                      onClick={(e) => { e.stopPropagation(); onPhoto?.(dayOf(u)); }}
+                    >
+                      <rect x={-2.5} y={-4} width={5} height={9} rx={1} fill="#c8955a" />
+                      <rect x={-13} y={2} width={26} height={31} rx={1.5} fill="#fbfaf7" {...thin} />
+                      <rect x={-11} y={4} width={22} height={22} fill={`url(#ph${uid}${first + j})`} />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })()}
           {lightColors.length > 0 &&
             lights.filter((l) => l.tier === ti).map((l, i) => (
               <g key={`l${i}`}>

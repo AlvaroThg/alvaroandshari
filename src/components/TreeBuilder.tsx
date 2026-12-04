@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Tree2D from "./two/Tree2D";
 import { Holly } from "./Decor";
 import {
-  AMBIENTS, EXTRAS, FINISHES, LIGHTS, PALETTES, TOPPERS,
+  AMBIENTS, EXTRAS, FINISHES, LIGHTS, PALETTES, RIBBONS, TOPPERS,
   type Extra, type TreeConfig,
 } from "@/lib/tree";
 
@@ -69,6 +69,20 @@ const STEPS: Step[] = [
           <Choice key={k} on={c.lights === k} onClick={() => set({ lights: k })}>
             {LIGHTS[k].colors.length > 0 && <Swatches colors={LIGHTS[k].colors} />}
             {LIGHTS[k].label}
+          </Choice>
+        ))}
+      </div>
+    ),
+  },
+  {
+    title: "Color de la cinta",
+    hint: "Para la guirnalda y los lazos.",
+    body: (c, set) => (
+      <div className="opts">
+        {(Object.keys(RIBBONS) as TreeConfig["ribbon"][]).map((k) => (
+          <Choice key={k} on={c.ribbon === k} onClick={() => set({ ribbon: k, extras: c.extras.includes("guirnalda") ? c.extras : [...c.extras, "guirnalda"] })}>
+            <Swatches colors={[RIBBONS[k].color]} />
+            {RIBBONS[k].label}
           </Choice>
         ))}
       </div>

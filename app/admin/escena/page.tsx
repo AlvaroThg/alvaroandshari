@@ -16,7 +16,7 @@ export default async function ScenePreviewPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const ink = sp.ink !== "0";
   const mode = sp.modo === "2d" ? "2d" : "3d";
-  const ambient = sp.ambiente === "salon" || sp.ambiente === "exterior" ? sp.ambiente : "estudio";
+  const ambient = (["salon", "bosque", "ciudad"] as const).find((a) => a === sp.ambiente) ?? "estudio";
   const focus = Number(sp.regalo);
   const initialFocus = Number.isInteger(focus) && focus >= 1 && focus <= 25 ? focus : null;
   return (
@@ -24,7 +24,7 @@ export default async function ScenePreviewPage({ searchParams }: { searchParams:
       <div className="scene-top">
         <Link className="ghost" href="/admin">Volver al panel</Link>
       </div>
-      <SceneView days={days} tree={{ ...DEFAULT_TREE, mode, ambient, ink }} year={env.calendarYear} serverNowIso={now().toISOString()} isAdmin={user.role === "admin"} initialFocus={initialFocus} hand={await getHand()} />
+      <SceneView days={days} tree={{ ...DEFAULT_TREE, mode, ambient, ink, extras: [...DEFAULT_TREE.extras, "polaroids"] }} year={env.calendarYear} serverNowIso={now().toISOString()} isAdmin={user.role === "admin"} initialFocus={initialFocus} hand={await getHand()} />
     </main>
   );
 }

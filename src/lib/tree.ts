@@ -1,7 +1,8 @@
 // Configuración del árbol que Shari arma el día 4 (compartida por servidor y navegador).
 
 export type Mode = "2d" | "3d";
-export type Ambient = "estudio" | "salon" | "exterior";
+export type Ambient = "estudio" | "salon" | "bosque" | "ciudad";
+export type Ribbon = "dorado" | "rojo" | "plata" | "blanco" | "verde" | "rosa" | "morado" | "lila" | "turquesa" | "guindo" | "fucsia";
 export type Palette = "clasica" | "nieve" | "rosa" | "esmeralda" | "morado" | "vintage";
 export type Finish = "brillo" | "mate" | "mixto";
 export type Lights = "calidas" | "multicolor" | "blancas" | "ninguna";
@@ -11,6 +12,7 @@ export type Extra = "guirnalda" | "lazos" | "bastones" | "pinas" | "nieve" | "po
 export type TreeConfig = {
   mode: Mode; // 2D (ilustración) o 3D: define cómo se ve toda la página después del día 4
   ambient: Ambient; // fondo/escenario: estudio blanco, salón con chimenea o exterior nevado
+  ribbon: Ribbon; // color de la cinta (guirnalda y lazos)
   ink: boolean; // contorno de tinta (línea oscura alrededor de cada pieza) o ilustración suave sin línea
   palette: Palette;
   finish: Finish;
@@ -22,6 +24,7 @@ export type TreeConfig = {
 export const DEFAULT_TREE: TreeConfig = {
   mode: "3d",
   ambient: "estudio",
+  ribbon: "dorado",
   ink: true,
   palette: "clasica",
   finish: "mixto",
@@ -44,7 +47,22 @@ export const MODES: Record<Mode, string> = { "2d": "Árbol en 2D (ilustración)"
 export const AMBIENTS: Record<Ambient, string> = {
   estudio: "Estudio blanco con nieve",
   salon: "Salón acogedor con chimenea",
-  exterior: "Exterior nevado de noche",
+  bosque: "Bosque nevado",
+  ciudad: "Ciudad nevada de noche",
+};
+
+export const RIBBONS: Record<Ribbon, { label: string; color: string }> = {
+  dorado: { label: "Dorado", color: "#e3b740" },
+  rojo: { label: "Rojo", color: "#c8102e" },
+  plata: { label: "Plata", color: "#c9ced6" },
+  blanco: { label: "Blanco", color: "#fbf8f2" },
+  verde: { label: "Verde", color: "#1f7a4a" },
+  rosa: { label: "Rosa", color: "#f2a7bd" },
+  morado: { label: "Morado", color: "#6b2fa0" },
+  lila: { label: "Lila", color: "#c3a6e6" },
+  turquesa: { label: "Turquesa", color: "#2ec4b6" },
+  guindo: { label: "Guindo", color: "#7b1630" },
+  fucsia: { label: "Fucsia", color: "#e0218a" },
 };
 
 export const FINISHES: Record<Finish, string> = { brillo: "Brillantes", mate: "Mate", mixto: "Mezcla" };
@@ -80,7 +98,9 @@ export function parseTreeConfig(v: unknown): TreeConfig | null {
   const inKeys = <T extends string>(x: unknown, rec: Record<T, unknown>): x is T => typeof x === "string" && x in rec;
   if (!inKeys(o.palette, PALETTES) || !inKeys(o.finish, FINISHES) || !inKeys(o.lights, LIGHTS) || !inKeys(o.topper, TOPPERS)) return null;
   const mode: Mode = o.mode === "2d" ? "2d" : "3d";
-  const ambient: Ambient = o.ambient === "salon" || o.ambient === "exterior" ? o.ambient : "estudio";
+  // "exterior" (versión anterior) pasa a ser la ciudad de noche
+  const ambient: Ambient = o.ambient === "exterior" ? "ciudad" : inKeys(o.ambient, AMBIENTS) ? o.ambient : "estudio";
+  const ribbon: Ribbon = inKeys(o.ribbon, RIBBONS) ? o.ribbon : "dorado";
   const extras = Array.isArray(o.extras) ? o.extras.filter((e): e is Extra => inKeys(e, EXTRAS)) : [];
-  return { mode, ambient, ink: o.ink !== false, palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
+  return { mode, ambient, ribbon, ink: o.ink !== false, palette: o.palette, finish: o.finish, lights: o.lights, topper: o.topper, extras: [...new Set(extras)] };
 }

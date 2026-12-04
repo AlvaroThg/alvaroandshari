@@ -204,7 +204,9 @@ export default function GiftScene({
   onPick,
   onClear,
   ink = true,
+  onPhoto,
 }: {
+  onPhoto?: (day: number) => void;
   tree: TreeConfig;
   days: DayView[];
   focused: number | null;
@@ -225,7 +227,7 @@ export default function GiftScene({
     >
       <Ambient3D kind={tree.ambient} ink={ink} />
       <group onClick={(e) => e.stopPropagation()}>
-        <ChristmasTree config={tree} photos={photos} ink={ink} />
+        <ChristmasTree config={tree} photos={photos} ink={ink} onPhoto={onPhoto} />
       </group>
       {GIFTS.map((g) => (
         <GiftNode
@@ -239,7 +241,7 @@ export default function GiftScene({
         />
       ))}
       {tree.ambient !== "salon" && <SnowFall />}
-      <Veil on={focused !== null} onTap={onClear} dark={tree.ambient !== "estudio"} />
+      <Veil on={focused !== null} onTap={onClear} dark={tree.ambient === "salon" || tree.ambient === "ciudad"} />
       <Controls enabled={focused === null} />
     </Canvas>
   );

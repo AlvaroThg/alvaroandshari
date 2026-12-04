@@ -51,6 +51,8 @@ export default function SceneView({
   const [list, setList] = useState(days);
   const [focused, setFocused] = useState<number | null>(initialFocus);
   const [opening, setOpening] = useState<DayView | null>(null);
+  const [photoDay, setPhotoDay] = useState<number | null>(null);
+  const photoView = photoDay ? list.find((d) => d.day === photoDay && d.photo) : null;
   const view = focused ? list.find((d) => d.day === focused) : null;
   const left = view && now !== null ? new Date(view.unlockAt).getTime() - now : 0;
   const canOpen = !!view && (view.unlocked || now !== null && left <= 0);
@@ -68,9 +70,9 @@ export default function SceneView({
   return (
     <div className={`scene amb-${tree.ambient}`}>
       {tree.mode === "3d" ? (
-        <GiftScene tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} />
+        <GiftScene tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} onPhoto={setPhotoDay} />
       ) : (
-        <GiftScene2D tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} />
+        <GiftScene2D tree={tree} days={list} focused={focused} onPick={setFocused} onClear={() => setFocused(null)} ink={ink} onPhoto={setPhotoDay} />
       )}
 
       {/* decoración y cabecera comunes a todos los ambientes */}
@@ -147,6 +149,18 @@ export default function SceneView({
                 <button className="ghost-btn" onClick={() => setOpening(view)}>Vista previa (admin)</button>
               )}
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {photoView?.photo && (
+          <motion.div className="photo-lightbox" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPhotoDay(null)}>
+            <motion.figure initial={{ scale: 0.85, rotate: -3 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 160, damping: 16 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/days/${photoView.day}/photo?v=${photoView.photo.v}`} alt={`Foto del día ${photoView.day}`} />
+              <figcaption className="script">Día {photoView.day}</figcaption>
+            </motion.figure>
           </motion.div>
         )}
       </AnimatePresence>

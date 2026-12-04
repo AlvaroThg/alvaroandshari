@@ -1,11 +1,11 @@
 "use client";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Outlines } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { glowTexture, rng, stripeTexture } from "./textures";
-import { LIGHTS, PALETTES, type TreeConfig } from "@/lib/tree";
+import { LIGHTS, PALETTES, RIBBONS, type TreeConfig } from "@/lib/tree";
 
 // Árbol estilo dibujo animado: pisos redondeados con bordes festoneados, sombreado plano (toon)
 // y contorno de tinta opcional.
@@ -300,10 +300,10 @@ function helixCurve(turns: number, phase: number, out = 1.04) {
   return new THREE.CatmullRomCurve3(pts);
 }
 
-function Garland({ ink }: { ink: boolean }) {
+function Garland({ ink, color }: { ink: boolean; color: string }) {
   const geo = useMemo(() => new THREE.TubeGeometry(helixCurve(3.2, 2.2, 1.0), 600, 0.028, 8, false), []);
   return (
-    <mesh geometry={geo} material={toon("#e3b740")}>
+    <mesh geometry={geo} material={toon(color)}>
       {ink && <Outlines thickness={2} color={INK} />}
     </mesh>
   );
@@ -357,13 +357,13 @@ function tierPoints(seed: number, n: number, minDist: number, k = 0.55) {
   return pts;
 }
 
-function Bows({ ink }: { ink: boolean }) {
+function Bows({ ink, color }: { ink: boolean; color: string }) {
   const pts = useMemo(() => tierPoints(23, 12, 0.55), []);
   return (
     <>
       {pts.map((p, i) => (
         <group key={i} position={p} rotation={[-0.35, facing(p), 0]}>
-          <Bow ink={ink} />
+          <Bow ink={ink} color={color} />
         </group>
       ))}
     </>
@@ -421,31 +421,90 @@ function PineCones({ ink }: { ink: boolean }) {
   );
 }
 
-function Polaroids({ photos, ink }: { photos: string[]; ink: boolean }) {
-  const pts = useMemo(() => tierPoints(71, 7, 0.75, 0.5), []);
+// Reparte n fotos entre pisos según su capacidad (resto mayor), y dentro de cada piso a la misma distancia.
+export function allocatePhotos(n: number, caps: number[]) {
+  const total = caps.reduce((x, y) => x + y, 0);
+  const k = Math.min(n, total);
+  const raw = caps.map((c) => (k * c) / total);
+  const out = raw.map(Math.floor);
+  let left = k - out.reduce((x, y) => x + y, 0);
+  raw.map((r, i) => [r - Math.floor(r), i] as const).sort((p, q) => q[0] - p[0]).forEach(([, i]) => {
+    if (left > 0 && out[i] < caps[i]) { out[i]++; left--; }
+  });
+  return out;
+}
+
+export const dayFromUrl = (u: string) => Number(u.match(/\/api\/days\/(\d+)\//)?.[1] ?? 0);
+
+// Guirnaldas de fotos: un hilo alrededor de cada piso con polaroids colgando por fuera (hasta 25).
+const PHOTO_CAPS = [9, 7, 5, 4];
+function PhotoRings({ photos, ink, onPhoto }: { photos: string[]; ink: boolean; onPhoto?: (day: number) => void }) {
+  const { gl } = useThree();
+  const counts = useMemo(() => allocatePhotos(photos.length, PHOTO_CAPS), [photos.length]);
   const textures = useMemo(() => {
     const loader = new THREE.TextureLoader();
-    return photos.slice(0, pts.length).map((u) => {
+    const aniso = gl.capabilities.getMaxAnisotropy();
+    return photos.slice(0, 25).map((u) => {
       const t = loader.load(u);
       t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = aniso;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
       return t;
     });
-  }, [photos, pts.length]);
-  const placeholder = ["#e8c9a8", "#b9a4c9", "#a9c4b8", "#e2b0b0", "#c9c2a1", "#a8bcd6", "#d6b48f"];
+  }, [photos, gl]);
+  const strings = useMemo(
+    () =>
+      PHOTO_CAPS.map((_, ti) => {
+        const t = TIERS[ti];
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 96; i++) {
+          const a = (i / 96) * Math.PI * 2;
+          const r = rimR(t, a) * 1.1 + 0.03;
+          pts.push(new THREE.Vector3(Math.cos(a) * r, rimY(t, a) + 0.02, -Math.sin(a) * r));
+        }
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, 0.007, 5, true);
+      }),
+    [],
+  );
+  let idx = 0;
   return (
     <>
-      {pts.map((p, i) => (
-        <group key={i} position={p} rotation={[-0.25, facing(p), (i % 2 ? 1 : -1) * 0.14]}>
-          <mesh position={[0, 0, 0.006]} material={toon("#fbfaf7")}>
-            <boxGeometry args={[0.17, 0.2, 0.008]} />
-            {ink && <Outlines thickness={1.3} color={INK} />}
-          </mesh>
-          <mesh position={[0, 0.014, 0.0115]}>
-            <planeGeometry args={[0.145, 0.145]} />
-            {textures[i] ? <meshBasicMaterial map={textures[i]} /> : <meshBasicMaterial color={placeholder[i % placeholder.length]} />}
-          </mesh>
-        </group>
-      ))}
+      {strings.map((g, ti) => (counts[ti] > 0 ? <mesh key={`s${ti}`} geometry={g} material={toon("#b08a5a")} /> : null))}
+      {counts.flatMap((c, ti) => {
+        const t = TIERS[ti];
+        return Array.from({ length: c }, (_, j) => {
+          const i = idx++;
+          // la primera foto de cada piso mira hacia la cámara inicial (frente = +z)
+          const a = -Math.PI / 2 + (ti % 2 ? 0.35 : -0.35) + (j / c) * Math.PI * 2;
+          const r = rimR(t, a) * 1.1 + 0.03;
+          const p = new THREE.Vector3(Math.cos(a) * r, rimY(t, a) - 0.17, -Math.sin(a) * r);
+          const day = dayFromUrl(photos[i]);
+          return (
+            <group
+              key={`p${i}`}
+              position={p}
+              rotation={[-0.1, facing(p), (j % 2 ? 1 : -1) * 0.07]}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.delta < 8) onPhoto?.(day);
+              }}
+            >
+              {/* pinza de madera */}
+              <mesh position={[0, 0.19, 0.012]} material={toon("#c8955a")}>
+                <boxGeometry args={[0.03, 0.06, 0.02]} />
+              </mesh>
+              <mesh material={toon("#fbfaf7")}>
+                <boxGeometry args={[0.32, 0.385, 0.012]} />
+                {ink && <Outlines thickness={1.6} color={INK} />}
+              </mesh>
+              <mesh position={[0, 0.03, 0.0075]}>
+                <planeGeometry args={[0.275, 0.275]} />
+                <meshBasicMaterial map={textures[i]} toneMapped={false} />
+              </mesh>
+            </group>
+          );
+        });
+      })}
     </>
   );
 }
@@ -528,18 +587,21 @@ function Base({ ink }: { ink: boolean }) {
   );
 }
 
-export default function ChristmasTree({ config, photos = [], ink = true }: { config: TreeConfig; photos?: string[]; ink?: boolean }) {
+export default function ChristmasTree({ config, photos = [], ink = true, onPhoto }: { config: TreeConfig; photos?: string[]; ink?: boolean; onPhoto?: (day: number) => void }) {
+  const ribbon = RIBBONS[config.ribbon]?.color ?? "#e3b740";
+  // lazos: del color de la cinta (con cinta dorada, lazos rojos clásicos)
+  const bowColor = config.ribbon === "dorado" ? "#c8102e" : ribbon;
   const has = (e: TreeConfig["extras"][number]) => config.extras.includes(e);
   return (
     <group>
       <Base ink={ink} />
       <Foliage snow={has("nieve")} ink={ink} />
       <Ornaments cfg={config} ink={ink} />
-      {has("guirnalda") && <Garland ink={ink} />}
-      {has("lazos") && <Bows ink={ink} />}
+      {has("guirnalda") && <Garland ink={ink} color={ribbon} />}
+      {has("lazos") && <Bows ink={ink} color={bowColor} />}
       {has("bastones") && <CandyCanes ink={ink} />}
       {has("pinas") && <PineCones ink={ink} />}
-      {has("polaroids") && <Polaroids photos={photos} ink={ink} />}
+      {has("polaroids") && photos.length > 0 && <PhotoRings photos={photos} ink={ink} onPhoto={onPhoto} />}
       <TreeLights key={config.lights} mode={config.lights} />
       <Topper kind={config.topper} ink={ink} />
     </group>

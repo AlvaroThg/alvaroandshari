@@ -12,7 +12,7 @@ import type { DayView } from "@/lib/calendar";
 // Escena en 2D: ilustración con el árbol en el centro y los regalos alrededor.
 // Los de atrás quedan medio tapados por el árbol; hay que buscarlos con la vista.
 
-const VB_W = 1000, VB_H = 720, GROUND = 640, TREE_S = 1.2;
+const VB_W = 1000, VB_H = 720, GROUND = 640, TREE_S = 1.4;
 
 function useNarrow() {
   const [narrow, setNarrow] = useState(false);
@@ -59,7 +59,9 @@ export default function GiftScene2D({
   onPick,
   onClear,
   ink = true,
+  onPhoto,
 }: {
+  onPhoto?: (day: number) => void;
   tree: TreeConfig;
   days: DayView[];
   focused: number | null;
@@ -112,14 +114,14 @@ export default function GiftScene2D({
   const focusScale = unit / GIFT_PX;
   const origin = focused ? rects.current.get(focused) : undefined;
   // margen arriba para la cabecera (título y cuenta regresiva) y abajo para el texto de ayuda
-  const vb = narrow ? `225 -230 550 ${VB_H + 460}` : `0 -220 ${VB_W} ${VB_H + 360}`;
+  const vb = narrow ? `225 -330 550 1330` : `0 -330 ${VB_W} 1230`;
 
   return (
     <div className={`scene2d amb-${tree.ambient}`}>
       <svg className="scene2d-svg" viewBox={vb} preserveAspectRatio="xMidYMid meet" onClick={(e) => e.target === e.currentTarget && focused !== null && onClear()}>
-        <Ambient2D kind={tree.ambient} narrow={narrow} ink={ink} ground={GROUND} cx={VB_W / 2} />
-        <g pointerEvents="none" transform={`translate(${VB_W / 2 - (TREE2D.w * TREE_S) / 2} ${GROUND - (TREE2D.skirt + TREE2D.top) * TREE_S}) scale(${TREE_S})`}>
-          <Tree2D config={tree} photos={photos} ink={ink} width={TREE2D.w} height={TREE2D.h + TREE2D.top} />
+        <Ambient2D kind={tree.ambient} narrow={narrow} ink={ink} ground={GROUND} cx={VB_W / 2} front={narrow ? 925 : 868} />
+        <g transform={`translate(${VB_W / 2 - (TREE2D.w * TREE_S) / 2} ${GROUND - (TREE2D.skirt + TREE2D.top) * TREE_S}) scale(${TREE_S})`}>
+          <Tree2D config={tree} photos={photos} ink={ink} width={TREE2D.w} height={TREE2D.h + TREE2D.top} onPhoto={onPhoto} />
         </g>
         {spots.map(renderGift)}
       </svg>
