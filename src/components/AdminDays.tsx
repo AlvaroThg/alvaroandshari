@@ -32,6 +32,11 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
     { k: "song", label: "Nombre de la canción (solo si NO usas Spotify)" },
     { k: "artist", label: "Artista (solo si NO usas Spotify)" },
   ],
+  arbol: [
+    { k: "title", label: "Título (opcional)", placeholder: "Hoy armamos nuestro árbol" },
+    { k: "body", label: "Mensaje (opcional; si lo dejas vacío explica qué va a pasar)", kind: "textarea" },
+    { k: "signature", label: "Firma (opcional)" },
+  ],
   final: [
     { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },
     { k: "body", label: "Mensaje (opcional; si lo dejas vacío dice que la carta se la das en persona)", kind: "textarea" },

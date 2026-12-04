@@ -132,6 +132,27 @@ function Final({ view }: { view: DayView }) {
   );
 }
 
+function TreeDay({ view }: { view: DayView }) {
+  const c = view.content ?? {};
+  return (
+    <div className="letter">
+      <h2>{c.title || "Hoy armamos nuestro árbol"}</h2>
+      {paragraphs(c.body) ?? (
+        <p>
+          Elige cómo quieres nuestro árbol: en 2D o en 3D, los colores de las bolas, las luces, la punta y los adornos. Cuando
+          termines, tu calendario se convertirá en el árbol con todos tus regalos debajo… y tendrás que buscar cada día el tuyo.
+        </p>
+      )}
+      <p style={{ textAlign: "center", marginTop: 18 }}>
+        <a className="btn-tree" href="/arbol">Armar nuestro árbol</a>
+      </p>
+      {c.signature && (
+        <div className="sign"><span className="script">{c.signature}</span></div>
+      )}
+    </div>
+  );
+}
+
 export function BackContent({ view }: { view: DayView }) {
   if (!view.type || !READY_TYPES.includes(view.type)) {
     return (
@@ -148,6 +169,8 @@ export function BackContent({ view }: { view: DayView }) {
       return <Cinema view={view} />;
     case "cancion":
       return <Song view={view} />;
+    case "arbol":
+      return <TreeDay view={view} />;
     case "final":
       return <Final view={view} />;
     default:

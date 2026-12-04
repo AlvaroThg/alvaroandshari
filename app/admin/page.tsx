@@ -1,7 +1,8 @@
 import Link from "next/link";
 import AdminDays from "@/components/AdminDays";
 import HandEditor from "@/components/HandEditor";
-import { getHand } from "@/server/settings";
+import { getHand, getTree } from "@/server/settings";
+import TreeAdminCard from "@/components/TreeAdminCard";
 import LogoutButton from "@/components/LogoutButton";
 import SimulatedDateBanner from "@/components/SimulatedDateBanner";
 import { requireAdmin } from "@/server/auth";
@@ -33,6 +34,7 @@ export default async function AdminPage() {
         Shari abrió {opened} de {unlocked} días desbloqueados. Hora del servidor (La Paz):{" "}
         {new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/La_Paz" }).format(now())}.
       </p>
+      <TreeAdminCard tree={await getTree()} />
       <HandEditor initial={hand} sample={days[0]} year={env.calendarYear} />
       <AdminDays days={days} year={env.calendarYear} hand={hand} />
     </main>

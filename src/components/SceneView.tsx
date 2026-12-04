@@ -26,7 +26,9 @@ export default function SceneView({
   initialFocus = null,
   hand,
   onTreeChange,
+  persist = false,
 }: {
+  persist?: boolean; // guarda en el servidor lo que Shari cambie en «Personalizar»
   onTreeChange?: (t: TreeConfig) => void;
   hand?: HandConfig;
   days: DayView[];
@@ -43,6 +45,8 @@ export default function SceneView({
   const changeTree = (t: TreeConfig) => {
     setTree(t);
     onTreeChange?.(t);
+    if (persist)
+      fetch("/api/tree", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(t) }).catch(() => {});
   };
   const [list, setList] = useState(days);
   const [focused, setFocused] = useState<number | null>(initialFocus);
@@ -107,6 +111,7 @@ export default function SceneView({
                     {AMBIENTS[a]}
                   </button>
                 ))}
+                <a className="custom-link" href="/arbol">Cambiar bolas, luces y adornos →</a>
               </motion.div>
             )}
           </AnimatePresence>
