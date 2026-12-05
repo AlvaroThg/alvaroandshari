@@ -1,5 +1,6 @@
 "use client";
 import { READY_TYPES, type DayView } from "@/lib/calendar";
+import { RouletteDay } from "./Activities";
 
 function paragraphs(text?: string) {
   if (!text) return null;
@@ -171,6 +172,8 @@ export function BackContent({ view }: { view: DayView }) {
       return <Song view={view} />;
     case "arbol":
       return <TreeDay view={view} />;
+    case "ruleta":
+      return <RouletteDay day={view.day} />;
     case "final":
       return <Final view={view} />;
     default:

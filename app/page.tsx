@@ -56,6 +56,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
       <div className="topbar">
         {user.role === "admin" && <Link className="ghost" href="/admin">Panel</Link>}
         {tree && <Link className="ghost" href="/">Ver el árbol</Link>}
+        <Link className="ghost" href="/actividades">Frasco</Link>
         <LogoutButton />
       </div>
 

@@ -89,9 +89,12 @@ export default function SceneView({
       )}
       {focused === null && !opening && (
         <div className="scene-custom">
-          <button className="ghost" onClick={() => setCustom((v) => !v)} aria-expanded={custom}>
-            Personalizar
-          </button>
+          <div className="actions">
+            <a className="ghost frasco-btn" href="/actividades">Frasco</a>
+            <button className="ghost" onClick={() => setCustom((v) => !v)} aria-expanded={custom}>
+              Personalizar
+            </button>
+          </div>
           <AnimatePresence>
             {custom && (
               <motion.div className="custom-pop" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>

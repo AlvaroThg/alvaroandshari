@@ -58,6 +58,31 @@ const MIGRATIONS: { id: number; up: string }[] = [
       );
     `,
   },
+  {
+    id: 3,
+    up: `
+      CREATE TABLE activities (
+        id          serial PRIMARY KEY,
+        title       text NOT NULL,
+        color       text NOT NULL DEFAULT 'rojo' CHECK (color IN ('dorado','rojo')),
+        fixed_date  date,
+        note        text,
+        block_from  date,
+        block_to    date,
+        position    int NOT NULL DEFAULT 0,
+        created_at  timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE activity_draws (
+        id             serial PRIMARY KEY,
+        activity_id    int NOT NULL UNIQUE REFERENCES activities(id) ON DELETE CASCADE,
+        day            int NOT NULL UNIQUE,
+        mode           text NOT NULL CHECK (mode IN ('ruleta','elegida')),
+        drawn_at       timestamptz NOT NULL DEFAULT now(),
+        scheduled_date date,
+        scheduled_at   timestamptz
+      );
+    `,
+  },
 ];
 
 async function migrate() {
