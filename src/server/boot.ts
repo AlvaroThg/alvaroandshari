@@ -83,6 +83,20 @@ const MIGRATIONS: { id: number; up: string }[] = [
       );
     `,
   },
+  {
+    id: 4,
+    up: `
+      CREATE TABLE trivia_attempts (
+        id         serial PRIMARY KEY,
+        day        int NOT NULL,
+        answers    jsonb NOT NULL,
+        score      int NOT NULL,
+        total      int NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX trivia_attempts_day ON trivia_attempts (day, created_at);
+    `,
+  },
 ];
 
 async function migrate() {

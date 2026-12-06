@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import OpenModal from "./OpenModal";
+import TriviaEditor from "./TriviaEditor";
 import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 
@@ -96,7 +97,9 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
           <input type="file" accept="image/*" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
       </div>
-      {fields ? (
+      {type === "trivia" ? (
+        <TriviaEditor day={view.day} content={content} setContent={setContent} />
+      ) : fields ? (
         fields.map((f) =>
           f.kind === "check" ? (
             <label key={f.k} className="check">
@@ -139,7 +142,8 @@ export default function AdminDays({ days, year, hand }: { days: DayView[]; year:
             <div className="meta">
               <strong style={{ color: "var(--ink)" }}>{v.type ? TYPE_LABEL[v.type] : "—"}</strong>
               <span className={`pill ${v.unlocked ? "ok" : ""}`}>{v.unlocked ? "Desbloqueado" : "Bloqueado"}</span>
-              <span className={`pill ${v.openedAt ? "ok" : v.unlocked ? "warn" : ""}`}>
+              {/* Node y el navegador formatean «p. m.» con espacios distintos: el texto es el mismo. */}
+              <span className={`pill ${v.openedAt ? "ok" : v.unlocked ? "warn" : ""}`} suppressHydrationWarning>
                 {v.openedAt ? `Shari lo abrió ${fmt.format(new Date(v.openedAt))}` : "Sin abrir"}
               </span>
               <span className={`pill ${v.photo ? "ok" : "warn"}`}>{v.photo ? "Con foto" : "Sin foto"}</span>

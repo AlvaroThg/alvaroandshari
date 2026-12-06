@@ -8,18 +8,18 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const short = (t: string) => t.replace(/^d[ií]a de (ir al |ir a |hacer )?/i, "").trim();
 
 // ---------- El vale (ticket) ----------
-export function Vale({ t, small = false }: { t: Pick<Ticket, "title" | "color" | "note"> & { draw?: Ticket["draw"]; fixedDate?: string | null }; small?: boolean }) {
+export function Vale({ t, small = false, hideDate = false, kicker = "Vale por" }: { t: Pick<Ticket, "title" | "color" | "note"> & { draw?: Ticket["draw"]; fixedDate?: string | null }; small?: boolean; hideDate?: boolean; kicker?: string }) {
   const c = TICKET_COLORS[t.color];
   const date = t.draw?.scheduledDate ?? t.fixedDate ?? null;
   return (
     <div className={`vale ${small ? "small" : ""}`} style={{ ["--vbg" as string]: c.bg, ["--vink" as string]: c.ink, ["--vstub" as string]: c.stub }}>
       <div className="vale-main">
         <div className="vale-kicker">
-          <span>Vale por</span>
+          <span>{kicker}</span>
           <span className="vale-stars" aria-hidden="true">★ ★ ★</span>
         </div>
         <div className="vale-title">{t.title}</div>
-        {!small && (
+        {!small && !hideDate && (
           <div className="vale-date">
             Fecha: <b>{date ? cap(formatIsoLong(date)) : "por agendar"}</b>
           </div>
@@ -192,7 +192,7 @@ function Wheel({ items, target, onDone }: { items: Mini[]; target: number | null
   );
 }
 
-function Confetti() {
+export function Confetti() {
   const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({ l: (i * 37) % 100, d: (i % 9) * 0.12, c: ["#c8102e", "#e0b13f", "#1f7a4a", "#ffffff"][i % 4], r: (i * 47) % 360 })), []);
   return (
     <div className="confetti" aria-hidden="true">
