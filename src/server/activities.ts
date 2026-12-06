@@ -52,15 +52,25 @@ export async function drawForDay(day: number, mode: Draw["mode"], pickId?: numbe
   return { ticket: (await listTickets()).find((t) => t.id === result.id) ?? null };
 }
 
-// Agenda la cita en el calendario: desde hoy, sin fechas bloqueadas, y no se cambia una fecha fija.
-export async function scheduleTicket(activityId: number, date: string): Promise<string | null> {
+// Días de viaje: los rangos «no se puede agendar» de cualquier actividad valen para TODAS las citas
+// (si estamos de viaje, no hacemos ninguna).
+export function tripRanges(tickets: Ticket[]): [string, string][] {
+  return tickets.flatMap((t) => (t.blockFrom && t.blockTo ? [[t.blockFrom, t.blockTo] as [string, string]] : []));
+}
+
+// Agenda la cita en el calendario: desde hoy, fuera de los días de viaje, y no se cambia una fecha fija.
+// dryRun (vista previa de admin): valida igual, pero no guarda.
+export async function scheduleTicket(activityId: number, date: string, dryRun = false): Promise<string | null> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Fecha inválida";
-  const t = (await listTickets()).find((x) => x.id === activityId);
-  if (!t?.draw) return "Ese vale todavía no salió del frasco";
+  const tickets = await listTickets();
+  const t = tickets.find((x) => x.id === activityId);
+  if (!t) return "Esa cita no existe";
+  if (!dryRun && !t.draw) return "Ese vale todavía no salió del frasco";
   if (t.fixedDate) return "Esta cita ya tiene su fecha";
   if (date < todayLaPaz()) return "Elige una fecha desde hoy";
   if (date > MAX_SCHEDULE_DATE) return "Elige una fecha más cercana";
-  if (inRange(date, t.blockFrom, t.blockTo)) return "Ese día no se puede (estaremos de viaje)";
+  if (tripRanges(tickets).some(([a, b]) => inRange(date, a, b))) return "Ese día no se puede: estaremos de viaje.";
+  if (dryRun) return null;
   await sql()`UPDATE activity_draws SET scheduled_date = ${date}, scheduled_at = now() WHERE activity_id = ${activityId}`;
   return null;
 }

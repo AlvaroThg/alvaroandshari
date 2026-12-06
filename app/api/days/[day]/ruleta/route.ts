@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomInt } from "node:crypto";
 import { currentUser } from "@/server/auth";
 import { getDayRow, isUnlocked, parseDay } from "@/server/days";
-import { drawForDay, eligible, listTickets, todayLaPaz } from "@/server/activities";
+import { drawForDay, eligible, listTickets, todayLaPaz, tripRanges } from "@/server/activities";
 
 async function guard(params: Promise<{ day: string }>) {
   const user = await currentUser();
@@ -23,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ day: st
   const tickets = await listTickets();
   const mine = tickets.find((t) => t.draw?.day === g.day) ?? null;
   const pool = eligible(tickets).map(({ id, title, color }) => ({ id, title, color }));
-  return NextResponse.json({ today: todayLaPaz(), ticket: mine, pool, blocked: tickets.filter((t) => t.blockFrom && t.blockTo).map((t) => [t.blockFrom, t.blockTo]) });
+  return NextResponse.json({ today: todayLaPaz(), ticket: mine, pool, blocked: tripRanges(tickets) });
 }
 
 // Girar (al azar) o elegir. Como admin es solo vista previa: no se guarda.

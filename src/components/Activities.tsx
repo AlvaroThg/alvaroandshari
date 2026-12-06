@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useAnimate } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { MAX_SCHEDULE_DATE, TICKET_COLORS, formatIsoLong, inRange, isoAdd, type Ticket } from "@/lib/activities";
 
 type Mini = { id: number; title: string; color: "dorado" | "rojo" };
@@ -14,25 +14,47 @@ export function Vale({ t, small = false }: { t: Pick<Ticket, "title" | "color" |
   return (
     <div className={`vale ${small ? "small" : ""}`} style={{ ["--vbg" as string]: c.bg, ["--vink" as string]: c.ink, ["--vstub" as string]: c.stub }}>
       <div className="vale-main">
-        <div className="vale-kicker">Vale por</div>
+        <div className="vale-kicker">
+          <span>Vale por</span>
+          <span className="vale-stars" aria-hidden="true">★ ★ ★</span>
+        </div>
         <div className="vale-title">{t.title}</div>
         {!small && (
           <div className="vale-date">
-            {date ? <>Fecha: <b>{cap(formatIsoLong(date))}</b></> : <>Fecha: <b>por agendar</b></>}
+            Fecha: <b>{date ? cap(formatIsoLong(date)) : "por agendar"}</b>
           </div>
         )}
         {!small && t.note && <p className="vale-note">{t.note}</p>}
+        {!small && date && (
+          // Sello que «cae» sobre el vale cuando ya tiene fecha (se repite si la fecha cambia).
+          <motion.span
+            key={date}
+            className="vale-stamp"
+            initial={{ scale: 2.6, opacity: 0, rotate: -30 }}
+            animate={{ scale: 1, opacity: 0.95, rotate: -4 }}
+            transition={{ type: "spring", stiffness: 380, damping: 16, delay: 0.25 }}
+          >
+            Agendado ✓
+          </motion.span>
+        )}
       </div>
-      <div className="vale-stub"><span>Alvaro &amp; Shari</span></div>
+      <div className="vale-stub">
+        <span>
+          Alvaro &amp; Shari
+          {t.draw && <><br />N.º {String(t.draw.day).padStart(2, "0")}</>}
+        </span>
+      </div>
+      <span className="vale-shine" aria-hidden="true" />
     </div>
   );
 }
 
 // ---------- Calendario para agendar ----------
 const WEEK = ["L", "M", "M", "J", "V", "S", "D"];
-export function DatePicker({ min, blockFrom, blockTo, marked, onPick, busy }: { min: string; blockFrom: string | null; blockTo: string | null; marked: [string, string][]; onPick: (iso: string) => void; busy?: boolean }) {
+export function DatePicker({ min, marked, onPick, busy }: { min: string; marked: [string, string][]; onPick: (iso: string) => void; busy?: boolean }) {
   const [month, setMonth] = useState(min.slice(0, 7)); // "YYYY-MM"
   const [sel, setSel] = useState<string | null>(null);
+  const [warn, setWarn] = useState<{ day: string; n: number } | null>(null); // día de viaje que tocó (para sacudirlo)
   const days = useMemo(() => {
     const first = `${month}-01`;
     const dow = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7; // lunes = 0
@@ -57,10 +79,21 @@ export function DatePicker({ min, blockFrom, blockTo, marked, onPick, busy }: { 
         {WEEK.map((w, i) => <span key={i} className="picker-w">{w}</span>)}
         {days.map((d, i) => {
           if (!d) return <span key={i} />;
-          const blocked = d < min || d > MAX_SCHEDULE_DATE || inRange(d, blockFrom, blockTo);
-          const trip = marked.some(([a, b]) => inRange(d, a, b));
+          const past = d < min || d > MAX_SCHEDULE_DATE;
+          const trip = !past && marked.some(([a, b]) => inRange(d, a, b));
+          const shaking = warn?.day === d;
           return (
-            <button key={d} className={`picker-d ${sel === d ? "on" : ""} ${trip ? "trip" : ""}`} disabled={blocked} onClick={() => setSel(d)}>
+            <button
+              key={shaking ? `${d}-${warn.n}` : d}
+              className={`picker-d ${sel === d ? "on" : ""} ${trip ? "trip" : ""} ${shaking ? "shake" : ""}`}
+              disabled={past}
+              aria-label={trip ? `${Number(d.slice(8))}: estaremos de viaje` : undefined}
+              onClick={() => {
+                if (trip) { setSel(null); setWarn({ day: d, n: (warn?.n ?? 0) + 1 }); return; }
+                setWarn(null);
+                setSel(d);
+              }}
+            >
               {Number(d.slice(8))}
               {trip && <small>viaje</small>}
             </button>
@@ -68,59 +101,94 @@ export function DatePicker({ min, blockFrom, blockTo, marked, onPick, busy }: { 
         })}
       </div>
       {marked.length > 0 && <p className="picker-legend">Los días marcados con «viaje» estaremos en Santa Cruz.</p>}
-      <button className="btn-tree" disabled={!sel || busy} onClick={() => sel && onPick(sel)}>
+      <AnimatePresence mode="wait">
+        {warn && (
+          <motion.p key={warn.n} className="picker-warn" role="alert" initial={{ opacity: 0, y: -6, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }}>
+            ✈️ Ese día no se puede: estaremos de viaje. Elige otro día.
+          </motion.p>
+        )}
+      </AnimatePresence>
+      <motion.button key={sel ?? "none"} className="btn-tree" disabled={!sel || busy} onClick={() => sel && onPick(sel)} initial={sel ? { scale: 0.92 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 14 }}>
         {sel ? `Agendar para el ${formatIsoLong(sel)}` : "Elige un día"}
-      </button>
+      </motion.button>
     </div>
   );
 }
 
 // ---------- Ruleta ----------
+// Parte el nombre corto en 1 o 2 renglones para que se lea grande dentro de cada gajo.
+function wheelLines(title: string): string[] {
+  const words = short(title).split(/\s+/);
+  const lines: string[] = [];
+  for (const w of words) {
+    const last = lines[lines.length - 1];
+    if (last && (last + " " + w).length <= 11) lines[lines.length - 1] = `${last} ${w}`;
+    else lines.push(w);
+  }
+  return lines.length > 2 ? [lines[0], lines.slice(1).join(" ")] : lines;
+}
+
+// La rueda gira como un bloque HTML (rotación alrededor de su centro, sin depender del origen de
+// transformación de SVG). El aro y las luces quedan quietos; la flecha «salta» al pasar cada separador.
 function Wheel({ items, target, onDone }: { items: Mini[]; target: number | null; onDone: () => void }) {
-  const [scope, animate] = useAnimate();
   const n = items.length;
   const seg = 360 / n;
+  const rot = useMotionValue(0);
+  const kick = useTransform(rot, (v) => {
+    if (v <= 0) return 0;
+    const f = (v % seg) / seg; // 0 = un separador justo bajo la flecha
+    return -26 * Math.max(0, 1 - f / 0.32);
+  });
   useEffect(() => {
-    if (target === null || !scope.current) return;
+    if (target === null) return;
     const i = items.findIndex((x) => x.id === target);
-    const c = (i + 0.5) * seg;
-    const turns = 360 * 6 - c; // el centro del segmento queda bajo la flecha (arriba)
-    animate(scope.current, { rotate: turns }, { duration: 5.6, ease: [0.12, 0.8, 0.2, 1] }).then(onDone);
+    const end = 360 * 7 - (i + 0.5) * seg; // el centro del gajo queda bajo la flecha (arriba)
+    // Pequeño impulso hacia atrás y luego el giro largo que frena despacio.
+    const ctl = animate(rot, [0, -14, end], { duration: 6.2, times: [0, 0.07, 1], ease: ["easeOut", [0.1, 0.75, 0.18, 1]] });
+    ctl.then(onDone);
+    return () => ctl.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
   const R = 140;
   const pt = (deg: number, r = R) => [150 + r * Math.sin((deg * Math.PI) / 180), 150 - r * Math.cos((deg * Math.PI) / 180)];
+  const fs = n > 8 ? 13 : 15;
   return (
-    <div className="wheel-wrap">
-      <svg viewBox="0 0 300 300" className="wheel-svg">
-        <circle cx={150} cy={150} r={148} fill="#2b1a12" />
-        <g ref={scope} style={{ transformOrigin: "150px 150px" }}>
+    <motion.div className="wheel-wrap" initial={{ scale: 0.6, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 140, damping: 14 }}>
+      <svg viewBox="0 0 300 300" className="wheel-layer" aria-hidden="true">
+        <circle cx={150} cy={150} r={149} fill="#2b1a12" />
+        {Array.from({ length: 24 }, (_, i) => {
+          const [x, y] = pt(i * 15, 145);
+          return <circle key={i} cx={x} cy={y} r={3.2} fill="#ffe08a" className="wheel-bulb" style={{ animationDelay: `${(i % 3) * 0.25}s` }} />;
+        })}
+      </svg>
+      <motion.div className="wheel-layer wheel-disc" style={{ rotate: rot }}>
+        <svg viewBox="0 0 300 300" role="img" aria-label="Ruleta con las citas del frasco">
           {items.map((it, i) => {
             const a0 = i * seg, a1 = (i + 1) * seg;
-            const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+            const [x0, y0] = pt(a0, 138), [x1, y1] = pt(a1, 138);
             const col = TICKET_COLORS[it.color];
-            const fill = it.color === "dorado" ? (i % 2 ? "#e9c25a" : "#e0b13f") : i % 2 ? "#b30e29" : "#c8102e";
+            const fill = it.color === "dorado" ? (i % 2 ? "#ebc65f" : "#e0b13f") : i % 2 ? "#b30e29" : "#c8102e";
             const mid = a0 + seg / 2;
-            const [tx, ty] = pt(mid, R * 0.6);
+            const [tx, ty] = pt(mid, R * 0.58);
+            const lines = wheelLines(it.title);
+            const ang = mid > 180 ? mid + 90 : mid - 90; // texto a lo largo del radio, siempre legible
             return (
               <g key={it.id}>
-                <path d={`M150,150 L${x0},${y0} A${R},${R} 0 ${seg > 180 ? 1 : 0} 1 ${x1},${y1} Z`} fill={fill} stroke="#fff8ec" strokeWidth={3} />
-                <text x={tx} y={ty} fill={col.ink} fontSize={n > 6 ? 11 : 13} fontWeight={700} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${mid > 180 ? mid + 90 : mid - 90} ${tx} ${ty})`} style={{ fontFamily: "var(--font-serif)" }}>
-                  {short(it.title).slice(0, 18)}
+                <path d={`M150,150 L${x0},${y0} A138,138 0 ${seg > 180 ? 1 : 0} 1 ${x1},${y1} Z`} fill={fill} stroke="#fff8ec" strokeWidth={3} />
+                <text x={tx} y={ty} fill={col.ink} fontSize={fs} fontWeight={700} textAnchor="middle" transform={`rotate(${ang} ${tx} ${ty})`} style={{ fontFamily: "var(--font-serif)" }}>
+                  {lines.map((l, k) => (
+                    <tspan key={k} x={tx} dy={k === 0 ? `${0.35 - (lines.length - 1) * 0.55}em` : "1.1em"}>{l}</tspan>
+                  ))}
                 </text>
               </g>
             );
           })}
-          <circle cx={150} cy={150} r={22} fill="#fff8ec" stroke="#2b1a12" strokeWidth={3} />
-          <circle cx={150} cy={150} r={9} fill="#c8102e" />
-        </g>
-        {Array.from({ length: 24 }, (_, i) => {
-          const [x, y] = pt(i * 15, 146);
-          return <circle key={i} cx={x} cy={y} r={3} fill="#ffe08a" className="tw2d" style={{ animationDelay: `${(i % 4) * 0.3}s` }} />;
-        })}
-      </svg>
-      <div className="wheel-pointer" aria-hidden="true" />
-    </div>
+          <circle cx={150} cy={150} r={24} fill="#fff8ec" stroke="#2b1a12" strokeWidth={3} />
+          <path d="M150,160 C140,152 138,146 143,142 C146,140 149,141 150,144 C151,141 154,140 157,142 C162,146 160,152 150,160Z" fill="#c8102e" />
+        </svg>
+      </motion.div>
+      <motion.div className="wheel-pointer" style={{ x: "-50%", rotate: kick }} aria-hidden="true" />
+    </motion.div>
   );
 }
 
@@ -194,7 +262,11 @@ export function RouletteDay({ day }: { day: number }) {
         <>
           <p>Hoy sacamos una cita del frasco. ¿La dejamos a la suerte o la eliges tú?</p>
           <div className="jar-tickets">
-            {st.pool.map((p) => <Vale key={p.id} t={{ title: p.title, color: p.color, note: null }} small />)}
+            {st.pool.map((p, i) => (
+              <motion.div key={p.id} className="vale-float" initial={{ opacity: 0, y: 26, scale: 0.85 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.08 * i, type: "spring", stiffness: 220, damping: 16 }}>
+                <Vale t={{ title: p.title, color: p.color, note: null }} small />
+              </motion.div>
+            ))}
           </div>
           {st.pool.length === 0 ? (
             <p className="pending">El frasco está vacío por ahora.</p>
@@ -218,10 +290,10 @@ export function RouletteDay({ day }: { day: number }) {
         <>
           <p>Toca el vale que quieras:</p>
           <div className="jar-tickets pickable">
-            {st.pool.map((p) => (
-              <button key={p.id} className="vale-btn" onClick={() => setConfirm(p)} aria-label={p.title}>
+            {st.pool.map((p, i) => (
+              <motion.button key={p.id} className={`vale-btn ${confirm?.id === p.id ? "chosen" : ""}`} onClick={() => setConfirm(p)} aria-label={p.title} initial={{ opacity: 0, rotate: -6, y: 14 }} animate={{ opacity: 1, rotate: 0, y: 0 }} transition={{ delay: 0.05 * i }} whileHover={{ y: -4, scale: 1.03 }} whileTap={{ scale: 0.95 }}>
                 <Vale t={{ title: p.title, color: p.color, note: null }} small />
-              </button>
+              </motion.button>
             ))}
           </div>
           <button className="btn-alt" onClick={() => setPhase("menu")}>Volver</button>
@@ -242,16 +314,21 @@ export function RouletteDay({ day }: { day: number }) {
       {(phase === "reveal" || phase === "done") && t && (
         <>
           {phase === "reveal" && <Confetti />}
-          <motion.div initial={phase === "reveal" ? { scale: 0.6, rotate: -8, opacity: 0 } : false} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 160, damping: 13 }}>
-            <Vale t={t} />
-          </motion.div>
+          <div className="vale-stage">
+            {phase === "reveal" && <div className="vale-burst" aria-hidden="true" />}
+            <motion.div
+              initial={phase === "reveal" ? { y: 120, scale: 0.35, rotate: -24, opacity: 0 } : false}
+              animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 150, damping: 12, mass: 0.9 }}
+            >
+              <Vale t={t} />
+            </motion.div>
+          </div>
           {needsDate ? (
             <>
               <p>¿Qué día la hacemos? Elige en el calendario:</p>
               <DatePicker
                 min={st.today}
-                blockFrom={t.blockFrom}
-                blockTo={t.blockTo}
                 marked={st.blocked}
                 busy={busy}
                 onPick={schedule}
@@ -315,7 +392,7 @@ export function ActivitiesView() {
             {!t.fixedDate && editing !== t.id && (
               <button className="btn-alt" onClick={() => setEditing(t.id)}>{t.draw?.scheduledDate ? "Cambiar la fecha" : "Agendar"}</button>
             )}
-            {editing === t.id && <DatePicker min={data.today} blockFrom={t.blockFrom} blockTo={t.blockTo} marked={data.blocked} onPick={(d) => schedule(t.id, d)} />}
+            {editing === t.id && <DatePicker min={data.today} marked={data.blocked} onPick={(d) => schedule(t.id, d)} />}
           </div>
         ))}
       </div>

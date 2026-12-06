@@ -23,7 +23,7 @@ function Fields({ f, set }: { f: Form; set: (f: Form) => void }) {
         <label>Recordatorio que verá en el vale (opcional)<input value={f.note} onChange={(e) => set({ ...f, note: e.target.value })} /></label>
       </div>
       <div className="two">
-        <label>No se puede agendar desde (opcional)<input type="date" value={f.blockFrom} onChange={(e) => set({ ...f, blockFrom: e.target.value })} /></label>
+        <label>Días de viaje: ninguna cita se puede agendar desde (opcional)<input type="date" value={f.blockFrom} onChange={(e) => set({ ...f, blockFrom: e.target.value })} /></label>
         <label>…hasta<input type="date" value={f.blockTo} onChange={(e) => set({ ...f, blockTo: e.target.value })} /></label>
       </div>
     </div>
@@ -59,7 +59,7 @@ export default function ActivitiesAdmin() {
             <span className="pill" style={{ background: t.color === "dorado" ? "#f4e2b0" : "#f6d3d8" }}>{t.color}</span>
             <strong style={{ color: "var(--ink)" }}>{t.title}</strong>
             {t.fixedDate && <span className="pill">fecha fija: {formatIsoLong(t.fixedDate)}</span>}
-            {t.blockFrom && t.blockTo && <span className="pill warn">bloqueado {t.blockFrom} → {t.blockTo}</span>}
+            {t.blockFrom && t.blockTo && <span className="pill warn">viaje (bloquea todas): {t.blockFrom} → {t.blockTo}</span>}
             {t.draw ? (
               <span className="pill ok">
                 Salió el día {t.draw.day} ({t.draw.mode === "ruleta" ? "ruleta" : "la eligió ella"})
