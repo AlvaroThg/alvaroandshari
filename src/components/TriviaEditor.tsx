@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { DayContent } from "@/lib/calendar";
-import { parseTriviaText, type TriviaAnswer, type TriviaQ } from "@/lib/trivia";
+import { DEFAULT_TRIVIA_SETTINGS, parseTriviaText, type TriviaAnswer, type TriviaQ, type TriviaSettings } from "@/lib/trivia";
 
 type Attempt = { id: number; score: number; total: number; answers: TriviaAnswer[]; at: string };
 const EXAMPLE = `1. ¿Dónde fue nuestra primera cita?
@@ -42,10 +42,10 @@ export default function TriviaEditor({ day, content, setContent }: { day: number
   const first = attempts?.[0];
   return (
     <div className="form trivia-editor">
-      <div className="two">
+      <div>
         <label>Título (opcional)<input value={String(content.title ?? "")} placeholder="¿Cuánto sabes de nosotros?" onChange={(e) => setContent({ ...content, title: e.target.value })} /></label>
-        <label>Premio al final (opcional; sale como un vale dorado)<input value={String(content.prize ?? "")} placeholder="Un helado en…" onChange={(e) => setContent({ ...content, prize: e.target.value })} /></label>
       </div>
+      <SharedSettings />
       <label>Introducción (opcional)<textarea value={String(content.intro ?? "")} onChange={(e) => setContent({ ...content, intro: e.target.value })} /></label>
 
       <details open={questions.length === 0}>
@@ -101,5 +101,33 @@ export default function TriviaEditor({ day, content, setContent }: { day: number
         )}
       </div>
     </div>
+  );
+}
+
+// Ajustes que valen para TODAS las trivias (se guardan aparte, con su propio botón).
+function SharedSettings() {
+  const [s, setS] = useState<TriviaSettings>(DEFAULT_TRIVIA_SETTINGS);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/admin/trivia").then((r) => (r.ok ? r.json() : null)).then((d) => d && setS(d)).catch(() => {});
+  }, []);
+  async function save() {
+    const r = await fetch("/api/admin/trivia", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+    if (r.ok) setS(await r.json());
+    setMsg(r.ok ? "Guardado ✓" : "Error al guardar");
+  }
+  return (
+    <fieldset className="tv-edit">
+      <legend>Para todas las trivias</legend>
+      <div className="two">
+        <label>Premio acumulado (se descubre al terminar la última trivia)<input value={s.prize} placeholder="Un helado en…" onChange={(e) => setS({ ...s, prize: e.target.value })} /></label>
+        <label>Aciertos necesarios sumando todas las trivias<input type="number" min={0} max={100} value={s.prizeMin} onChange={(e) => setS({ ...s, prizeMin: Number(e.target.value) })} /></label>
+      </div>
+      <label>Tu número para el comodín de la llamada (con código de país; si lo dejas vacío no aparece)<input type="tel" value={s.phone} placeholder="+591…" onChange={(e) => setS({ ...s, phone: e.target.value })} /></label>
+      <div className="actions">
+        <button className="btn light" onClick={save}>Guardar ajustes de las trivias</button>
+        {msg && <span>{msg}</span>}
+      </div>
+    </fieldset>
   );
 }

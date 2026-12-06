@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { getDayRow } from "./days";
-import { cleanTrivia, type TriviaAnswer } from "@/lib/trivia";
+import { cleanTrivia, parseTriviaSettings, type TriviaAnswer, type TriviaSeries, type TriviaSettings } from "@/lib/trivia";
+import { getSetting, setSetting } from "./settings";
 
 export type Attempt = { id: number; score: number; total: number; answers: TriviaAnswer[]; at: string };
 
@@ -28,4 +29,38 @@ export async function gradeTrivia(day: number, picks: unknown[]) {
 
 export async function saveAttempt(day: number, g: { answers: TriviaAnswer[]; score: number; total: number }) {
   await sql()`INSERT INTO trivia_attempts (day, answers, score, total) VALUES (${day}, ${sql().json(g.answers as never)}, ${g.score}, ${g.total})`;
+}
+
+export async function getTriviaSettings(): Promise<TriviaSettings> {
+  return parseTriviaSettings(await getSetting("trivia"));
+}
+
+export async function saveTriviaSettings(raw: unknown) {
+  const s = parseTriviaSettings(raw);
+  await setSetting("trivia", s);
+  return s;
+}
+
+// Premio acumulado: suma el primer intento de cada día de trivia. `preview` sustituye el puntaje
+// de un día que Shari todavía no jugó (vista previa de admin).
+export async function triviaSeries(day: number, preview?: { score: number }): Promise<TriviaSeries> {
+  const db = sql();
+  const rows = await db<{ day: number; content: { questions?: unknown } }[]>`SELECT day, content FROM days WHERE type = 'trivia' ORDER BY day`;
+  const firsts = await db<{ day: number; score: number }[]>`
+    SELECT DISTINCT ON (day) day, score FROM trivia_attempts ORDER BY day, created_at, id`;
+  const days = rows.map((r) => {
+    const f = firsts.find((x) => x.day === r.day);
+    const score = f ? f.score : preview && r.day === day ? preview.score : null;
+    return { day: r.day, total: cleanTrivia(r.content?.questions).length, score };
+  });
+  const s = await getTriviaSettings();
+  const lastDay = days.length ? days[days.length - 1].day : null;
+  const correct = days.reduce((a, d) => a + (d.score ?? 0), 0);
+  const complete = days.length > 0 && days.every((d) => d.score !== null);
+  const isLast = lastDay === day;
+  const won = isLast && complete && !!s.prize && correct >= s.prizeMin;
+  return {
+    days, lastDay, isLast, correct, totalQ: days.reduce((a, d) => a + d.total, 0),
+    min: s.prizeMin, hasPrize: !!s.prize, complete, won, ...(won ? { prize: s.prize } : {}),
+  };
 }

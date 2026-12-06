@@ -103,3 +103,33 @@ export function parseTriviaText(text: string): { questions: TriviaQ[]; problems:
   if (!drafts.length) problems.push("No encontré preguntas: cada una debe empezar con un número, por ejemplo «1. ¿…?».");
   return { questions, problems };
 }
+
+// Ajustes compartidos por todas las trivias (se guardan en la tabla settings, clave "trivia").
+export type TriviaSettings = { prize: string; prizeMin: number; phone: string };
+export const DEFAULT_TRIVIA_SETTINGS: TriviaSettings = { prize: "", prizeMin: 6, phone: "" };
+export const CONFETTI_MIN = 3; // aciertos en una trivia para lanzar confeti al final
+export const CALL_SECONDS = 60; // duración del comodín de la llamada
+
+export function parseTriviaSettings(raw: unknown): TriviaSettings {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const min = Number(o.prizeMin);
+  return {
+    prize: str(o.prize).slice(0, 300),
+    prizeMin: Number.isInteger(min) && min >= 0 && min <= 100 ? min : DEFAULT_TRIVIA_SETTINGS.prizeMin,
+    phone: str(o.phone).replace(/[^\d+]/g, "").slice(0, 20),
+  };
+}
+
+// Cómo va el premio acumulado entre todas las trivias (primer intento de cada día).
+export type TriviaSeries = {
+  days: { day: number; total: number; score: number | null }[];
+  lastDay: number | null;
+  isLast: boolean; // este día es la última trivia
+  correct: number; // aciertos acumulados
+  totalQ: number;
+  min: number;
+  hasPrize: boolean;
+  complete: boolean; // ya jugó todas
+  won: boolean;
+  prize?: string; // solo si ganó
+};

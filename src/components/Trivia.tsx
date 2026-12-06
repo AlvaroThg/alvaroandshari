@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, animate, motion } from "motion/react";
 import type { DayView } from "@/lib/calendar";
-import { cleanTrivia, triviaRank, type TriviaContent } from "@/lib/trivia";
+import { CALL_SECONDS, CONFETTI_MIN, cleanTrivia, triviaRank, type TriviaContent, type TriviaSeries } from "@/lib/trivia";
 import { Confetti, Vale } from "./Activities";
 
 const LETTERS = ["A", "B", "C", "D"];
@@ -30,6 +30,46 @@ function CountUp({ to }: { to: number }) {
   return <span ref={ref}>0</span>;
 }
 
+// Comodín de la llamada: 60 segundos para llamar a Alvaro (cuenta con la hora real, aunque salga a la app del teléfono).
+function CallPanel({ phone, startedAt }: { phone: string; startedAt: number }) {
+  const [left, setLeft] = useState(CALL_SECONDS);
+  useEffect(() => {
+    const tick = () => {
+      const l = Math.max(0, CALL_SECONDS - Math.floor((Date.now() - startedAt) / 1000));
+      setLeft(l);
+      if (l === 0) {
+        clearInterval(t);
+        navigator.vibrate?.([200, 100, 200]);
+      }
+    };
+    const t = setInterval(tick, 250);
+    tick();
+    return () => clearInterval(t);
+  }, [startedAt]);
+  const R = 44;
+  const C = 2 * Math.PI * R;
+  const urgent = left <= 10;
+  return (
+    <motion.div className={`tv-call ${urgent ? "urgent" : ""}`} initial={{ opacity: 0, scale: 0.9, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}>
+      <div className="tv-clock" role="timer" aria-live="polite" aria-label={`${left} segundos`}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx={50} cy={50} r={R} className="tv-clock-bg" />
+          <circle cx={50} cy={50} r={R} className="tv-clock-fg" strokeDasharray={C} strokeDashoffset={C * (1 - left / CALL_SECONDS)} />
+        </svg>
+        <motion.span key={left} initial={{ scale: urgent ? 1.35 : 1.1 }} animate={{ scale: 1 }}>{left}</motion.span>
+      </div>
+      {left > 0 ? (
+        <>
+          <a className="btn-tree tv-call-btn" href={`tel:${phone}`}>📞 Llamar a Alvaro</a>
+          <small>Tienes {CALL_SECONDS} segundos para pedirme ayuda.</small>
+        </>
+      ) : (
+        <p className="tv-call-end">⏰ ¡Se acabó el tiempo! Ahora te toca a ti.</p>
+      )}
+    </motion.div>
+  );
+}
+
 type First = { score: number; total: number; at: string } | null;
 
 // Reverso de los días de trivia.
@@ -47,11 +87,14 @@ export function TriviaDay({ view }: { view: DayView }) {
   const [plays, setPlays] = useState(0);
   const [preview, setPreview] = useState(false);
   const [party, setParty] = useState(0);
+  const [phone, setPhone] = useState<string | null>(null);
+  const [call, setCall] = useState<{ q: number; at: number } | null>(null);
+  const [series, setSeries] = useState<TriviaSeries | null>(null);
   const memoryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch(`/api/days/${view.day}/trivia`).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (d) { setFirst(d.first); setPlays(d.plays); }
+      if (d) { setFirst(d.first); setPlays(d.plays); setPhone(d.phone); setSeries(d.series); }
     }).catch(() => {});
   }, [view.day]);
 
@@ -60,6 +103,7 @@ export function TriviaDay({ view }: { view: DayView }) {
     setPicked(qs.map(() => null));
     setFifty(null);
     setHintAt(null);
+    setCall(null);
     setI(0);
     setPhase("play");
   }
@@ -73,7 +117,6 @@ export function TriviaDay({ view }: { view: DayView }) {
     const next = [...picked];
     next[i] = k;
     setPicked(next);
-    if (k === q.correct) setParty((p) => p + 1);
     setTimeout(() => memoryRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 450);
   }
 
@@ -85,14 +128,20 @@ export function TriviaDay({ view }: { view: DayView }) {
   async function finish() {
     setPhase("end");
     const final = picked.filter((p, k) => p !== null && p === qs[k].correct).length;
-    if (final === n) setParty((p) => p + 1);
+    if (final >= Math.min(CONFETTI_MIN, n)) setParty((p) => p + 1);
     const res = await fetch(`/api/days/${view.day}/trivia`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ picks: qs.map((qq, k) => (picked[k] === null ? null : qq.options[picked[k] as number])) }),
     }).catch(() => null);
     const d = res?.ok ? await res.json() : null;
-    if (d) { setPreview(!!d.preview); setFirst(d.first); if (!d.preview) setPlays((p) => p + 1); }
+    if (d) {
+      setPreview(!!d.preview);
+      setFirst(d.first);
+      setSeries(d.series);
+      if (!d.preview) setPlays((p) => p + 1);
+      if (d.series?.won) setTimeout(() => setParty((p) => p + 1), 1600); // segunda lluvia al ganar el premio
+    }
   }
 
   if (!n) {
@@ -117,8 +166,10 @@ export function TriviaDay({ view }: { view: DayView }) {
           <div className="tv-rules">
             <span className="tv-chip">½ <b>50/50</b>: quita dos respuestas incorrectas</span>
             <span className="tv-chip">💡 <b>Pista de Alvaro</b></span>
+            {phone && <span className="tv-chip">📞 <b>Llamada a Alvaro</b>: {CALL_SECONDS} segundos</span>}
             <small>Cada comodín se puede usar una sola vez por partida.</small>
           </div>
+          <PrizeTeaser series={series} />
           {first && (
             <p className="pending">
               Ya jugaste: tu primer intento fue <b>{first.score} de {first.total}</b>. Puedes volver a jugar, pero cuenta el primero 😉
@@ -173,6 +224,7 @@ export function TriviaDay({ view }: { view: DayView }) {
                 <div className="tv-lifelines">
                   <button className="tv-life" disabled={!!fifty || q.options.length < 3} onClick={applyFifty}>½ 50/50</button>
                   <button className="tv-life" disabled={hintAt !== null || !q.hint} onClick={() => setHintAt(i)}>💡 Pista</button>
+                  {phone && <button className="tv-life" disabled={call !== null} onClick={() => setCall({ q: i, at: Date.now() })}>📞 Llamada</button>}
                 </div>
               )}
               <AnimatePresence>
@@ -181,6 +233,9 @@ export function TriviaDay({ view }: { view: DayView }) {
                     💡 {q.hint}
                   </motion.p>
                 )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {call?.q === i && !answered && phone && <CallPanel phone={phone} startedAt={call.at} />}
               </AnimatePresence>
 
               {answered && (
@@ -217,11 +272,7 @@ export function TriviaDay({ view }: { view: DayView }) {
               </motion.span>
             ))}
           </div>
-          {c.prize && (
-            <motion.div initial={{ y: 60, opacity: 0, rotate: -6 }} animate={{ y: 0, opacity: 1, rotate: 0 }} transition={{ delay: 0.5 + n * 0.18, type: "spring", stiffness: 140, damping: 13 }}>
-              <Vale t={{ title: c.prize, color: "dorado", note: null }} hideDate kicker="Tu premio" />
-            </motion.div>
-          )}
+          <SeriesResult series={series} />
           <details className="tv-review">
             <summary>Repasar respuestas</summary>
             <ol>
@@ -240,6 +291,55 @@ export function TriviaDay({ view }: { view: DayView }) {
             <button className="btn-alt" onClick={start}>Jugar otra vez</button>
           </p>
         </motion.div>
+      )}
+    </div>
+  );
+}
+
+const triviasWord = (n: number) => (n === 2 ? "las dos trivias" : `las ${n} trivias`);
+
+// En la intro: cómo funciona el premio acumulado.
+function PrizeTeaser({ series }: { series: TriviaSeries | null }) {
+  if (!series?.hasPrize || !series.lastDay) return null;
+  const before = series.days.filter((d) => d.day !== series.lastDay).reduce((a, d) => a + (d.score ?? 0), 0);
+  return (
+    <p className="tv-prize-note">
+      🎁 {series.isLast ? (
+        <>Hoy se decide el premio: necesitas <b>{series.min} aciertos o más</b> entre {triviasWord(series.days.length)}. Ya llevas <b>{before}</b>.</>
+      ) : (
+        <>Esta trivia tiene segunda parte el <b>{series.lastDay} de diciembre</b>. Si entre {triviasWord(series.days.length)} juntas <b>{series.min} aciertos o más</b>, ganas un premio.</>
+      )}
+    </p>
+  );
+}
+
+// Al final: acumulado entre trivias y, en la última, el premio.
+function SeriesResult({ series }: { series: TriviaSeries | null }) {
+  if (!series?.hasPrize || !series.lastDay) return null;
+  if (!series.isLast) {
+    return (
+      <p className="tv-prize-note">
+        🎁 Llevas <b>{series.correct}</b> {series.correct === 1 ? "acierto" : "aciertos"}. El {series.lastDay} de diciembre se decide el premio: necesitas juntar <b>{series.min} o más</b>.
+      </p>
+    );
+  }
+  return (
+    <div className="tv-series">
+      <div className="tv-sum">
+        {series.days.map((d) => (
+          <span key={d.day}>Día {d.day}: <b>{d.score ?? "–"}</b></span>
+        ))}
+        <span className="tv-total">Total: <b>{series.correct}</b>{series.totalQ ? ` de ${series.totalQ}` : ""}</span>
+      </div>
+      {series.won && series.prize ? (
+        <motion.div initial={{ y: 70, opacity: 0, rotate: -8, scale: 0.8 }} animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }} transition={{ delay: 1.4, type: "spring", stiffness: 140, damping: 12 }}>
+          <p className="tv-won">🎉 ¡Ganaste el premio!</p>
+          <Vale t={{ title: series.prize, color: "dorado", note: null }} hideDate kicker="Tu premio" />
+        </motion.div>
+      ) : series.complete ? (
+        <p className="tv-prize-note">Te faltaron <b>{Math.max(0, series.min - series.correct)}</b> para el premio… esta vez no salió 😅</p>
+      ) : (
+        <p className="tv-prize-note">Para el premio cuentan todas las trivias: te falta jugar alguna.</p>
       )}
     </div>
   );

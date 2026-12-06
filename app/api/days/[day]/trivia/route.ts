@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/server/auth";
 import { getDayRow, isUnlocked, parseDay } from "@/server/days";
-import { gradeTrivia, listAttempts, saveAttempt } from "@/server/trivia";
+import { getTriviaSettings, gradeTrivia, listAttempts, saveAttempt, triviaSeries } from "@/server/trivia";
 
 async function guard(params: Promise<{ day: string }>) {
   const user = await currentUser();
@@ -21,7 +21,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ day: st
   if ("error" in g) return g.error;
   const all = await listAttempts(g.day);
   const first = all[0] ? { score: all[0].score, total: all[0].total, at: all[0].at } : null;
-  return NextResponse.json({ first, plays: all.length });
+  const s = await getTriviaSettings();
+  return NextResponse.json({ first, plays: all.length, phone: s.phone || null, series: await triviaSeries(g.day) });
 }
 
 // Termina una partida: el servidor corrige. Como admin es solo vista previa (no se guarda).
@@ -35,5 +36,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ day: st
   const preview = g.user.role === "admin";
   if (!preview) await saveAttempt(g.day, result);
   const first = (await listAttempts(g.day))[0];
-  return NextResponse.json({ score: result.score, total: result.total, preview, first: first ? { score: first.score, total: first.total, at: first.at } : null });
+  const series = await triviaSeries(g.day, preview ? { score: result.score } : undefined);
+  return NextResponse.json({ score: result.score, total: result.total, preview, series, first: first ? { score: first.score, total: first.total, at: first.at } : null });
 }
