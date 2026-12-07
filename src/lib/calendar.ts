@@ -36,7 +36,7 @@ export const TYPE_LABEL: Record<DayType, string> = {
 };
 
 // Tipos ya construidos (Tanda 1). El resto se muestra como "en preparación".
-export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "final"];
+export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "voz", "final"];
 
 // Orden acordado. Se puede cambiar desde el panel.
 export const DEFAULT_SCHEDULE: Record<number, DayType> = {
@@ -89,4 +89,15 @@ export type DayView = {
   type?: DayType;
   content?: DayContent;
   photo?: { w: number; h: number; v: string } | null;
+  audio?: AudioInfo | null;
 };
+
+// Nota de voz de un día: versión (para el caché), duración en segundos y forma de onda (0–1).
+export type AudioInfo = { v: string; duration: number; peaks: number[] };
+
+export function parseAudioMeta(raw: unknown): { duration: number; peaks: number[] } {
+  const o = (raw && typeof raw === "object" ? raw : {}) as { duration?: unknown; peaks?: unknown };
+  const d = Number(o.duration);
+  const peaks = Array.isArray(o.peaks) ? o.peaks.slice(0, 200).map((p) => Math.max(0, Math.min(1, Number(p) || 0))) : [];
+  return { duration: Number.isFinite(d) && d > 0 && d < 3600 ? d : 0, peaks };
+}

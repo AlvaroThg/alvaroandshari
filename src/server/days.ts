@@ -1,7 +1,7 @@
 import { sql } from "./db";
 import { env } from "./env";
 import { now } from "./clock";
-import { unlockAt, type DayContent, type DayType, type DayView } from "@/lib/calendar";
+import { parseAudioMeta, unlockAt, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 import type { User } from "./auth";
 
 type DayRow = {
@@ -12,6 +12,9 @@ type DayRow = {
   thumb_key: string | null;
   photo_w: number | null;
   photo_h: number | null;
+  audio_key: string | null;
+  audio_type: string | null;
+  audio_meta: unknown;
   updated_at: Date;
 };
 
@@ -48,6 +51,7 @@ export async function listDaysFor(user: User): Promise<DayView[]> {
         r.photo_key && r.photo_w && r.photo_h
           ? { w: r.photo_w, h: r.photo_h, v: String(r.updated_at.getTime()) }
           : null;
+      view.audio = r.audio_key ? { v: String(r.updated_at.getTime()), ...parseAudioMeta(r.audio_meta) } : null;
     }
     return view;
   });

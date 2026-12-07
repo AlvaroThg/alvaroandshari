@@ -97,6 +97,15 @@ const MIGRATIONS: { id: number; up: string }[] = [
       CREATE INDEX trivia_attempts_day ON trivia_attempts (day, created_at);
     `,
   },
+  {
+    id: 5,
+    up: `
+      ALTER TABLE days
+        ADD COLUMN audio_key  text,
+        ADD COLUMN audio_type text,
+        ADD COLUMN audio_meta jsonb;
+    `,
+  },
 ];
 
 async function migrate() {

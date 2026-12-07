@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence } from "motion/react";
 import OpenModal from "./OpenModal";
 import TriviaEditor from "./TriviaEditor";
+import VoiceRecorder from "./VoiceRecorder";
 import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 
@@ -36,6 +37,12 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
   arbol: [
     { k: "title", label: "Título (opcional)", placeholder: "Hoy armamos nuestro árbol" },
     { k: "body", label: "Mensaje (opcional; si lo dejas vacío explica qué va a pasar)", kind: "textarea" },
+    { k: "signature", label: "Firma (opcional)" },
+  ],
+  voz: [
+    { k: "title", label: "Título (opcional)", placeholder: "Una nota de voz para ti" },
+    { k: "label", label: "Lo que dice la etiqueta del casete (opcional)", placeholder: "Para Shari ♥" },
+    { k: "note", label: "Texto debajo del audio (opcional)", kind: "textarea" },
     { k: "signature", label: "Firma (opcional)" },
   ],
   final: [
@@ -97,6 +104,7 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
           <input type="file" accept="image/*" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
       </div>
+      {type === "voz" && <VoiceRecorder day={view.day} audio={view.audio} />}
       {type === "trivia" ? (
         <TriviaEditor day={view.day} content={content} setContent={setContent} />
       ) : fields ? (
