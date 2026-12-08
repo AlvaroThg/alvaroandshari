@@ -5,6 +5,7 @@ import { AnimatePresence } from "motion/react";
 import OpenModal from "./OpenModal";
 import TriviaEditor from "./TriviaEditor";
 import VoiceRecorder from "./VoiceRecorder";
+import AnswerAdmin from "./AnswerAdmin";
 import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 
@@ -44,6 +45,11 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
     { k: "label", label: "Lo que dice la etiqueta del casete (opcional)", placeholder: "Para Shari ♥" },
     { k: "note", label: "Texto debajo del audio (opcional)", kind: "textarea" },
     { k: "signature", label: "Firma (opcional)" },
+  ],
+  pregunta: [
+    { k: "question", label: "La pregunta", kind: "textarea", placeholder: "¿Qué es algo que nunca te he dicho que te gustaría escuchar?" },
+    { k: "hint", label: "Aclaración debajo de la pregunta (opcional)", placeholder: "Sin límite: cuéntame todo" },
+    { k: "title", label: "Título (opcional)", placeholder: "Una pregunta para ti" },
   ],
   final: [
     { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },
@@ -128,6 +134,7 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
       ) : (
         <p className="pill warn" style={{ justifySelf: "start" }}>Este tipo llega en la próxima tanda</p>
       )}
+      {type === "pregunta" && <AnswerAdmin day={view.day} />}
       <div className="actions">
         <button className="btn" onClick={save} disabled={busy}>Guardar</button>
         <button className="btn light" onClick={() => onPreview({ ...view, type, content })}>Vista previa (como la verá ella)</button>

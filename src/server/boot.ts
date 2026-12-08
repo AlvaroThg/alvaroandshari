@@ -106,6 +106,19 @@ const MIGRATIONS: { id: number; up: string }[] = [
         ADD COLUMN audio_meta jsonb;
     `,
   },
+  {
+    id: 6,
+    up: `
+      CREATE TABLE answers (
+        day        int PRIMARY KEY,
+        answer     text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        reply      text,
+        reply_at   timestamptz
+      );
+    `,
+  },
 ];
 
 async function migrate() {

@@ -36,7 +36,7 @@ export const TYPE_LABEL: Record<DayType, string> = {
 };
 
 // Tipos ya construidos (Tanda 1). El resto se muestra como "en preparación".
-export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "voz", "final"];
+export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "voz", "pregunta", "final"];
 
 // Orden acordado. Se puede cambiar desde el panel.
 export const DEFAULT_SCHEDULE: Record<number, DayType> = {
