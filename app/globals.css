@@ -795,3 +795,4 @@ button.btn-tree { border: 0; cursor: pointer; }
 .scratch-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); margin-top: 10px; overflow: hidden; }
 .scratch-bar i { display: block; height: 100%; background: #ffe08a; transition: width .2s; }
 .scratch-skip { font-size: 15px; padding: 8px 16px; opacity: .8; }
+.confetti-full { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10000; }

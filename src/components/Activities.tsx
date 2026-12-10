@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { Confetti } from "./Confetti";
 import { MAX_SCHEDULE_DATE, TICKET_COLORS, formatIsoLong, inRange, isoAdd, type Ticket } from "@/lib/activities";
 
 type Mini = { id: number; title: string; color: "dorado" | "rojo" };
@@ -192,14 +193,8 @@ function Wheel({ items, target, onDone }: { items: Mini[]; target: number | null
   );
 }
 
-export function Confetti() {
-  const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({ l: (i * 37) % 100, d: (i % 9) * 0.12, c: ["#c8102e", "#e0b13f", "#1f7a4a", "#ffffff"][i % 4], r: (i * 47) % 360 })), []);
-  return (
-    <div className="confetti" aria-hidden="true">
-      {bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, animationDelay: `${b.d}s`, background: b.c, transform: `rotate(${b.r}deg)` }} />)}
-    </div>
-  );
-}
+// El confeti vive en su propio archivo (pantalla completa); se reexporta para no cambiar los imports.
+export { Confetti };
 
 type State = { today: string; ticket: Ticket | null; pool: Mini[]; blocked: [string, string][] };
 

@@ -53,7 +53,11 @@ function paintFoil(cv: HTMLCanvasElement) {
 function useScratchSound() {
   const ref = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null);
   const start = useCallback(() => {
-    if (ref.current) return;
+    if (ref.current) {
+      // iPhone suspende el audio al bloquear la pantalla: se reanuda con el siguiente toque.
+      if (ref.current.ctx.state === "suspended") ref.current.ctx.resume();
+      return;
+    }
     try {
       const ctx = new AudioContext();
       const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -73,12 +77,42 @@ function useScratchSound() {
       ref.current = { ctx, gain };
     } catch { /* sin sonido */ }
   }, []);
+  // Cada movimiento da un «golpe» corto de sonido que se apaga solo en ~0,1 s: si el dedo se queda
+  // quieto (sin levantarlo) ya no llegan eventos y el ruido no se queda sonando.
   const level = useCallback((v: number) => {
     const r = ref.current;
-    if (r) r.gain.gain.setTargetAtTime(Math.min(0.12, v), r.ctx.currentTime, 0.03);
+    if (!r) return;
+    const t = r.ctx.currentTime;
+    const g = r.gain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    if (v <= 0.002) {
+      g.setTargetAtTime(0, t, 0.02);
+      return;
+    }
+    g.linearRampToValueAtTime(Math.min(0.1, v), t + 0.02);
+    g.setTargetAtTime(0, t + 0.06, 0.03);
   }, []);
-  useEffect(() => () => { ref.current?.ctx.close(); }, []);
-  return { start, level };
+  const stop = useCallback(() => level(0), [level]);
+  // Silencio inmediato (sin desvanecer) y el audio en pausa: para el estado «rascado».
+  const kill = useCallback(() => {
+    const r = ref.current;
+    if (!r) return;
+    r.gain.gain.cancelScheduledValues(0);
+    r.gain.gain.value = 0; // directo, sin programar (el audio se pausa enseguida)
+    r.ctx.suspend();
+  }, []);
+  useEffect(() => {
+    // Si la pantalla se apaga o cambia de app, silencio total.
+    const onHide = () => { if (document.hidden) { stop(); ref.current?.ctx.suspend(); } };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      ref.current?.ctx.close();
+      ref.current = null;
+    };
+  }, [stop]);
+  return { start, level, stop, kill };
 }
 
 // Reverso de los días de rasca y gana.
@@ -89,13 +123,17 @@ export function ScratchDay({ view }: { view: DayView }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ x: number; y: number; t: number } | null>(null);
   const moves = useRef(0);
+  // «rascado»: a partir de ahí se ignora cualquier toque y no suena nada (aunque el dedo siga
+  // moviéndose mientras la capa dorada se desvanece).
+  const state = useRef<"rascando" | "rascado">("rascando");
+  const pointer = useRef<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [party, setParty] = useState(0);
   const [progress, setProgress] = useState(0);
   const sound = useScratchSound();
 
   useEffect(() => {
-    if (localStorage.getItem(key) === "1") setRevealed(true);
+    if (localStorage.getItem(key) === "1") { state.current = "rascado"; setRevealed(true); }
   }, [key]);
 
   const reset = useCallback(() => {
@@ -112,9 +150,15 @@ export function ScratchDay({ view }: { view: DayView }) {
   }, [revealed, reset]);
 
   const reveal = useCallback(() => {
+    if (state.current === "rascado") return;
+    state.current = "rascado";
+    last.current = null;
+    sound.kill();
+    const el = cv.current;
+    if (el && pointer.current !== null && el.hasPointerCapture(pointer.current)) el.releasePointerCapture(pointer.current);
+    pointer.current = null;
     setRevealed(true);
     setParty((p) => p + 1);
-    sound.level(0);
     localStorage.setItem(key, "1");
     navigator.vibrate?.(60);
   }, [key, sound]);
@@ -122,7 +166,7 @@ export function ScratchDay({ view }: { view: DayView }) {
   // Mide cuánto se ha raspado (muestra cada 6 px).
   const measure = useCallback(() => {
     const el = cv.current;
-    if (!el) return;
+    if (!el || state.current === "rascado") return;
     const g = el.getContext("2d")!;
     const { data } = g.getImageData(0, 0, el.width, el.height);
     let clear = 0, total = 0;
@@ -135,7 +179,7 @@ export function ScratchDay({ view }: { view: DayView }) {
 
   function scratchTo(x: number, y: number) {
     const el = cv.current;
-    if (!el) return;
+    if (!el || state.current === "rascado") return;
     const g = el.getContext("2d")!;
     g.globalCompositeOperation = "destination-out";
     g.lineCap = "round";
@@ -148,7 +192,7 @@ export function ScratchDay({ view }: { view: DayView }) {
     const now = performance.now();
     if (p) {
       const v = Math.hypot(x - p.x, y - p.y) / Math.max(1, now - p.t);
-      sound.level(v * 0.08);
+      sound.level(Math.min(1.5, v) * 0.09);
     }
     last.current = { x, y, t: now };
     if (++moves.current % 8 === 0) measure();
@@ -193,10 +237,20 @@ export function ScratchDay({ view }: { view: DayView }) {
                 exit={{ opacity: 0, scale: 1.06, filter: "blur(4px)" }}
                 transition={{ duration: 0.6 }}
                 aria-label="Capa para raspar. También puedes usar el botón Destapar."
-                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sound.start(); last.current = null; const [x, y] = pos(e); scratchTo(x, y); }}
-                onPointerMove={(e) => { if (e.buttons || e.pointerType === "touch") { const [x, y] = pos(e); scratchTo(x, y); } }}
-                onPointerUp={() => { last.current = null; sound.level(0); measure(); }}
-                onPointerCancel={() => { last.current = null; sound.level(0); }}
+                style={{ pointerEvents: revealed ? "none" : "auto" }}
+                onPointerDown={(e) => {
+                  if (state.current === "rascado") return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  pointer.current = e.pointerId;
+                  sound.start();
+                  last.current = null;
+                  const [x, y] = pos(e);
+                  scratchTo(x, y);
+                }}
+                onPointerMove={(e) => { if (state.current !== "rascado" && (e.buttons || e.pointerType === "touch")) { const [x, y] = pos(e); scratchTo(x, y); } }}
+                onPointerUp={() => { last.current = null; pointer.current = null; if (state.current === "rascado") return; sound.stop(); measure(); }}
+                onPointerCancel={() => { last.current = null; pointer.current = null; sound.stop(); }}
+                onLostPointerCapture={() => { last.current = null; pointer.current = null; sound.stop(); }}
               />
             )}
           </AnimatePresence>
@@ -215,7 +269,7 @@ export function ScratchDay({ view }: { view: DayView }) {
           <Paragraphs text={c.detail ? String(c.detail) : undefined} />
           {c.signature && <div className="sign"><span className="script">{String(c.signature)}</span></div>}
           <p style={{ textAlign: "center" }}>
-            <button className="btn-alt" onClick={() => { localStorage.removeItem(key); setRevealed(false); }}>Rascar otra vez</button>
+            <button className="btn-alt" onClick={() => { localStorage.removeItem(key); state.current = "rascando"; setProgress(0); setRevealed(false); }}>Rascar otra vez</button>
           </p>
         </motion.div>
       )}
