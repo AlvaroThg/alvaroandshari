@@ -778,3 +778,20 @@ button.btn-tree { border: 0; cursor: pointer; }
 .q-reply { background: #fff7df; border-color: #ecd58f; }
 .q-reply p { font: 400 26px/1.25 var(--font-script); color: #7a3a10; }
 .answer-quote { margin: 0; padding: 10px 14px; background: #fffdf2; border-left: 4px solid var(--red); border-radius: 6px; white-space: pre-wrap; font-size: 17px; }
+
+/* ---------- Rasca y gana ---------- */
+.scratch { position: relative; }
+.scratch-card { background: linear-gradient(160deg, #c8102e, #9e0b22); border: 3px solid #2b1a12; border-radius: 18px; padding: 10px 12px 12px; box-shadow: 0 16px 28px -18px rgba(0,0,0,.7); margin: 8px 0 6px; }
+.scratch-ticket-top { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; color: #ffe08a; font: 700 12px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 2px 4px 10px; }
+.scratch-zone { position: relative; height: 190px; border-radius: 12px; overflow: hidden; background: #fffaf0; border: 2px dashed rgba(255,224,138,.8); }
+.scratch-prize { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 12px 16px;
+  background: radial-gradient(circle at 50% 40%, #fffdf3, #fff1cf); }
+.scratch-k { font: 700 14px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #9c7a4e; }
+.scratch-v { font: 400 clamp(34px, 9vw, 46px)/1.08 var(--font-script); color: var(--red); text-wrap: balance; }
+.scratch-foil { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.scratch-foil:active { cursor: grabbing; }
+.scratch-card.open .scratch-zone { animation: winGlow 1.6s ease-out 1; }
+@keyframes winGlow { 0% { box-shadow: 0 0 0 0 rgba(255,224,138,.9); } 100% { box-shadow: 0 0 0 22px rgba(255,224,138,0); } }
+.scratch-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); margin-top: 10px; overflow: hidden; }
+.scratch-bar i { display: block; height: 100%; background: #ffe08a; transition: width .2s; }
+.scratch-skip { font-size: 15px; padding: 8px 16px; opacity: .8; }

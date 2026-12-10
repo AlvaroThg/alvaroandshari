@@ -51,6 +51,13 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
     { k: "hint", label: "Aclaración debajo de la pregunta (opcional)", placeholder: "Sin límite: cuéntame todo" },
     { k: "title", label: "Título (opcional)", placeholder: "Una pregunta para ti" },
   ],
+  rasca: [
+    { k: "prize", label: "Lo que hay debajo del rasca (corto: es lo que sale en grande)", placeholder: "Una cena donde tú elijas" },
+    { k: "detail", label: "Texto que aparece después de rascar (opcional)", kind: "textarea" },
+    { k: "intro", label: "Texto antes de rascar (opcional)", placeholder: "Hoy te toca un premio escondido…" },
+    { k: "title", label: "Título (opcional)", placeholder: "Rasca y gana" },
+    { k: "signature", label: "Firma (opcional)" },
+  ],
   final: [
     { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },
     { k: "body", label: "Mensaje (opcional; si lo dejas vacío dice que la carta se la das en persona)", kind: "textarea" },

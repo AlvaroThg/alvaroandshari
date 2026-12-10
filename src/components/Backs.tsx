@@ -4,6 +4,7 @@ import { RouletteDay } from "./Activities";
 import { TriviaDay } from "./Trivia";
 import { VoiceDay } from "./Voice";
 import { QuestionDay } from "./Question";
+import { ScratchDay } from "./Scratch";
 
 function paragraphs(text?: string) {
   if (!text) return null;
@@ -183,6 +184,8 @@ export function BackContent({ view }: { view: DayView }) {
       return <VoiceDay view={view} />;
     case "pregunta":
       return <QuestionDay view={view} />;
+    case "rasca":
+      return <ScratchDay view={view} />;
     case "final":
       return <Final view={view} />;
     default:
