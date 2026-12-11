@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/server/auth";
 import { getDayRow, isUnlocked, parseDay } from "@/server/days";
-import { getResponse, saveResponse } from "@/server/responses";
-import { cleanCategories, cleanRounds, type ChoicePick, type PlanPick } from "@/lib/responses";
+import { getResponse, saveResponse, type DayResponse } from "@/server/responses";
+import { cleanCategories, cleanOwnRounds, hidePicks, parseChoiceData, type ChoiceData, type PlanPick } from "@/lib/responses";
 
 const TYPES = ["eleccion", "plan"] as const;
 
@@ -18,28 +18,35 @@ async function guard(params: Promise<{ day: string }>) {
   return { user, day, type, content: (row.content ?? {}) as Record<string, unknown> };
 }
 
-// Lo que ella ya eligió.
+// En «elige entre dos», el admin no ve lo que ella eligió hasta que haya adivinado.
+function forViewer(r: DayResponse | null, type: string, admin: boolean): DayResponse | null {
+  if (!r || type !== "eleccion" || !admin) return r;
+  const d = parseChoiceData(r.data);
+  return d ? { ...r, data: hidePicks(d) } : r;
+}
+
+// Lo que ya se guardó.
 export async function GET(_req: Request, { params }: { params: Promise<{ day: string }> }) {
   const g = await guard(params);
   if ("error" in g) return g.error;
-  return NextResponse.json({ response: await getResponse(g.day) });
+  return NextResponse.json({ response: forViewer(await getResponse(g.day), g.type, g.user.role === "admin") });
 }
 
-// Guarda sus elecciones. El servidor copia el texto de cada opción desde el contenido del día.
-// Como admin es solo vista previa (no se guarda).
+// Guarda lo que ella mandó. Como admin es solo vista previa (no se guarda).
 export async function POST(req: Request, { params }: { params: Promise<{ day: string }> }) {
   const g = await guard(params);
   if ("error" in g) return g.error;
-  const body = (await req.json().catch(() => ({}))) as { picks?: unknown };
-  const picks = Array.isArray(body.picks) ? body.picks : [];
+  const body = (await req.json().catch(() => ({}))) as { picks?: unknown; rounds?: unknown };
   let data: unknown;
   if (g.type === "eleccion") {
-    const rounds = cleanRounds(g.content.rounds);
-    if (!rounds.length || picks.length !== rounds.length || picks.some((p) => p !== "a" && p !== "b")) {
-      return NextResponse.json({ error: "Faltan elecciones" }, { status: 400 });
-    }
-    data = rounds.map((r, i): ChoicePick => ({ a: r.a, b: r.b, pick: picks[i] as "a" | "b", guess: r.guess ?? null }));
+    // Ella escribe las preguntas y marca lo que prefiere. Se pueden cambiar solo mientras Alvaro no haya adivinado.
+    const prev = parseChoiceData((await getResponse(g.day))?.data);
+    if (prev?.guessedAt) return NextResponse.json({ error: "Alvaro ya adivinó: estas preguntas ya no se pueden cambiar." }, { status: 409 });
+    const rounds = cleanOwnRounds(body.rounds);
+    if (typeof rounds === "string") return NextResponse.json({ error: rounds }, { status: 400 });
+    data = { rounds, guessedAt: null } satisfies ChoiceData;
   } else {
+    const picks = Array.isArray(body.picks) ? body.picks : [];
     const cats = cleanCategories(g.content.categories);
     if (!cats.length || picks.length !== cats.length) return NextResponse.json({ error: "Falta elegir algo" }, { status: 400 });
     const out: PlanPick[] = [];

@@ -6,7 +6,7 @@ import OpenModal from "./OpenModal";
 import TriviaEditor from "./TriviaEditor";
 import VoiceRecorder from "./VoiceRecorder";
 import AnswerAdmin from "./AnswerAdmin";
-import { ChoiceEditor, PlanEditor, ResponseAdmin } from "./ResponseEditors";
+import { ChoiceGuessAdmin, PlanEditor, ResponseAdmin } from "./ResponseEditors";
 import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
 
@@ -57,6 +57,12 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
     { k: "detail", label: "Texto que aparece después de rascar (opcional)", kind: "textarea" },
     { k: "intro", label: "Texto antes de rascar (opcional)", placeholder: "Hoy te toca un premio escondido…" },
     { k: "title", label: "Título (opcional)", placeholder: "Rasca y gana" },
+    { k: "signature", label: "Firma (opcional)" },
+  ],
+  eleccion: [
+    { k: "intro", label: "Texto para ella antes de escribir sus preguntas (opcional)", kind: "textarea", placeholder: "Hoy las preguntas las pones tú…" },
+    { k: "ending", label: "Mensaje debajo del resultado, cuando ya adivinaste (opcional)", kind: "textarea" },
+    { k: "title", label: "Título (opcional)", placeholder: "¿Esto o aquello?" },
     { k: "signature", label: "Firma (opcional)" },
   ],
   puzzle: [
@@ -128,8 +134,6 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
       {type === "puzzle" && !view.photo && <p className="pill warn" style={{ justifySelf: "start" }}>El puzzle usa la foto del día: súbela arriba</p>}
       {type === "trivia" ? (
         <TriviaEditor day={view.day} content={content} setContent={setContent} />
-      ) : type === "eleccion" ? (
-        <ChoiceEditor content={content} setContent={setContent} />
       ) : type === "plan" ? (
         <PlanEditor content={content} setContent={setContent} />
       ) : fields ? (
@@ -154,7 +158,8 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
         <p className="pill warn" style={{ justifySelf: "start" }}>Este tipo llega en la próxima tanda</p>
       )}
       {type === "pregunta" && <AnswerAdmin day={view.day} />}
-      {(type === "eleccion" || type === "plan") && <ResponseAdmin day={view.day} type={type} />}
+      {type === "eleccion" && <ChoiceGuessAdmin day={view.day} />}
+      {type === "plan" && <ResponseAdmin day={view.day} />}
       <div className="actions">
         <button className="btn" onClick={save} disabled={busy}>Guardar</button>
         <button className="btn light" onClick={() => onPreview({ ...view, type, content })}>Vista previa (como la verá ella)</button>
