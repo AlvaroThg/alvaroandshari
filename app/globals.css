@@ -922,18 +922,50 @@ button.btn-tree { border: 0; cursor: pointer; }
 .aniv-h { margin: 6px 0 8px; font: 700 clamp(22px, 5.6vw, 27px)/1.15 var(--font-serif); color: var(--ink); text-align: center; }
 .letter .aniv-sub, .aniv-sub { text-align: center; color: var(--mute); font-size: 15px; margin: 0 0 10px; font-variant-numeric: lining-nums; }
 .aniv-back { border: 0; background: none; color: var(--red); font: 700 15px/1 var(--font-serif); padding: 4px 0 8px; cursor: pointer; }
-.chest { position: relative; width: min(100%, 300px); margin: 6px auto 4px; }
-.chest.small { width: min(70%, 210px); }
-.chest-stage { position: relative; z-index: 1; aspect-ratio: 220 / 175; }
-.chest-layer { position: absolute; inset: 0; }
-.chest-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Cofre 3D: cada .f3 es una cara; los grupos (.c3-scene, .c3-g) miden 0×0 y solo llevan giros. */
+.c3 {
+  position: relative; width: min(100%, 320px); height: 290px; margin: 0 auto; perspective: 760px; perspective-origin: 50% 28%;
+  --tint: rgba(28, 9, 0, var(--sh, 0));
+  --straps: linear-gradient(90deg, transparent 20%, #f3d27a 20%, #c99a35 24%, #f7dc8c 28%, transparent 28%, transparent 72%, #f3d27a 72%, #c99a35 76%, #f7dc8c 80%, transparent 80%);
+}
+.c3.small { height: 178px; }
+.c3-scene { position: absolute; left: 50%; top: 62%; width: 0; height: 0; transform-style: preserve-3d; z-index: 1; }
+.c3-g { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+.f3 { position: absolute; left: 0; top: 0; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.f3 > svg, .f3 > div > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.c3-wood {
+  background: linear-gradient(var(--tint), var(--tint)), repeating-linear-gradient(180deg, transparent 0 21px, rgba(58, 26, 11, .5) 21px 23px), linear-gradient(180deg, #a85f37, #6b3419);
+  border: 2px solid #3a1a0b;
+}
+.c3-front {
+  background: linear-gradient(var(--tint), var(--tint)), linear-gradient(0deg, #e0b752 0 8%, #8a6416 8% 10%, transparent 10%), var(--straps),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(58, 26, 11, .5) 21px 23px), linear-gradient(180deg, #a85f37, #6b3419);
+}
+.c3-side {
+  background: linear-gradient(var(--tint), var(--tint)), linear-gradient(90deg, #d8ad4a 0 6%, transparent 6% 94%, #d8ad4a 94%),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(58, 26, 11, .5) 21px 23px), linear-gradient(180deg, #a85f37, #6b3419);
+}
+.c3-strip { background: linear-gradient(var(--tint), var(--tint)), var(--straps), linear-gradient(180deg, #b0663c, #8a4726); border-top: 1px solid rgba(58, 26, 11, .55); }
+.c3-strip.lip { background: linear-gradient(var(--tint), var(--tint)), linear-gradient(0deg, #e0b752 0 40%, #8a6416 40% 48%, transparent 48%), var(--straps), linear-gradient(180deg, #b0663c, #8a4726); }
+.c3-rim { background: linear-gradient(135deg, #f7dc8c, #c99a35 50%, #f3d27a); }
+.c3-in { background: linear-gradient(rgba(20, 0, 5, var(--sh, 0)), rgba(20, 0, 5, var(--sh, 0))), linear-gradient(180deg, #4a0612, #8e0f25); }
+.c3-in.c3-floor { background: radial-gradient(ellipse at 50% 50%, #b3142e, #5c0716); }
+.c3-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(255, 244, 200, .95), rgba(255, 210, 110, .6) 45%, transparent 75%); }
+.c3-under { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 50%, #b3142e, #6a0819); border: 3px solid #d8ad4a; }
+.f3.c3-under > svg { width: 30%; height: auto; }
+.c3-shadow { background: radial-gradient(ellipse at 50% 50%, rgba(42, 27, 24, .38), transparent 68%); }
+.c3-lock > div { width: 100%; height: 100%; }
+.c3-light {
+  position: absolute; left: 50%; top: 40%; width: 74%; aspect-ratio: 1.4; translate: -50% -50%; z-index: 2; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 246, 205, .6), rgba(255, 214, 107, .25) 40%, transparent 70%); mix-blend-mode: screen;
+}
 .chest-rays {
-  position: absolute; left: 50%; top: 36%; width: 170%; aspect-ratio: 1; translate: -50% -50%; z-index: 0; pointer-events: none; border-radius: 50%;
+  position: absolute; left: 50%; top: 40%; width: 150%; aspect-ratio: 1; translate: -50% -50%; z-index: 0; pointer-events: none; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, rgba(255, 214, 107, .55) 0deg 8deg, transparent 8deg 22deg);
   -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
 }
-.chest-sparkles { position: absolute; inset: 0; pointer-events: none; }
-.chest-sparkles i { position: absolute; top: 34%; font-style: normal; color: #ffcf4d; font-size: 18px; text-shadow: 0 0 8px rgba(255, 207, 77, .9); }
+.chest-sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.chest-sparkles i { position: absolute; top: 42%; font-style: normal; color: #ffcf4d; font-size: 18px; text-shadow: 0 0 8px rgba(255, 207, 77, .9); }
 .aniv-slots { display: flex; justify-content: center; gap: 10px; margin: 6px 0 4px; }
 .aniv-slot {
   width: 48px; height: 58px; border-radius: 12px; display: grid; place-items: center; font: 700 30px/1 var(--font-serif); font-variant-numeric: lining-nums;
@@ -991,9 +1023,14 @@ button.btn-tree { border: 0; cursor: pointer; }
 
 .aniv-env { display: grid; place-items: center; min-height: 300px; }
 .aniv-env-btn { position: relative; border: 0; background: none; padding: 0; width: min(100%, 300px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.env-stage { position: relative; aspect-ratio: 260 / 290; filter: drop-shadow(0 12px 14px rgba(0,0,0,.22)); }
-.env-layer { position: absolute; inset: 0; }
-.env-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Sobre 3D: mismo sistema de caras (.f3) que el cofre. Sin filter: aplanaría el 3D. */
+.e3 { position: relative; width: 100%; height: 266px; perspective: 900px; perspective-origin: 50% 18%; }
+.e3-scene { position: absolute; left: 50%; top: 172px; width: 0; height: 0; transform-style: preserve-3d; }
+.e3-paper { width: 100%; height: 100%; }
+.e3-paper svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.e3-seal { position: absolute; inset: 0; }
+.e3-seal svg { display: block; width: 100%; height: 100%; }
+.e3-shadow { position: absolute; left: 50%; top: 240px; width: 84%; height: 22px; translate: -50% 0; border-radius: 50%; background: radial-gradient(ellipse at 50% 50%, rgba(42, 27, 24, .32), transparent 70%); }
 .aniv-env-tip { display: inline-block; margin-top: 4px; font: 700 18px/1 var(--font-serif); color: var(--red); }
 .aniv-paper { padding: 18px 16px 12px; border-radius: 14px; background: #fffdf7; box-shadow: inset 0 0 0 1.5px #ecdcc0, 0 16px 30px -22px rgba(42,27,24,.7); transform-origin: 50% 0; }
 .aniv-letter-t { margin: 0 0 10px; font: 400 clamp(30px, 7vw, 38px)/1.1 var(--font-script); color: var(--red); }
