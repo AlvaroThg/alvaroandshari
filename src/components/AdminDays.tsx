@@ -132,6 +132,11 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
       </div>
       {type === "voz" && <VoiceRecorder day={view.day} audio={view.audio} />}
       {type === "puzzle" && !view.photo && <p className="pill warn" style={{ justifySelf: "start" }}>El puzzle usa la foto del día: súbela arriba</p>}
+      {type === "puzzle" && view.photo && view.photo.w > view.photo.h && (
+        <p className="pill warn" style={{ justifySelf: "start", whiteSpace: "normal" }}>
+          La foto es horizontal: en el nivel de 32 piezas, las piezas quedan muy angostas en el celular. Mejor una foto vertical.
+        </p>
+      )}
       {type === "trivia" ? (
         <TriviaEditor day={view.day} content={content} setContent={setContent} />
       ) : type === "plan" ? (

@@ -856,6 +856,8 @@ button.btn-tree { border: 0; cursor: pointer; }
 .pz-tile.sel { box-shadow: inset 0 0 0 3px #ffe08a, 0 0 0 2px #ffe08a; filter: brightness(1.12); z-index: 2; }
 .pz-tile.ok { box-shadow: inset 0 0 0 1.5px rgba(255, 224, 138, .5); }
 .pz-tile:disabled { cursor: default; }
+.pz-board.many { gap: 2px; padding: 2px; }
+.pz-board.many .pz-tile { border-radius: 3px; }
 .pz-board.solved { gap: 0; padding: 0; box-shadow: 0 0 0 4px var(--gold), 0 0 34px 6px rgba(201, 162, 74, .65); }
 .pz-board.solved .pz-tile { border-radius: 0; }
 .pz-peek, .pz-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 5; }
