@@ -119,6 +119,17 @@ const MIGRATIONS: { id: number; up: string }[] = [
       );
     `,
   },
+  {
+    id: 7,
+    up: `
+      CREATE TABLE day_responses (
+        day        int PRIMARY KEY,
+        data       jsonb NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+    `,
+  },
 ];
 
 async function migrate() {

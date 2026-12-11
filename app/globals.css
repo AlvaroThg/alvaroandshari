@@ -796,3 +796,119 @@ button.btn-tree { border: 0; cursor: pointer; }
 .scratch-bar i { display: block; height: 100%; background: #ffe08a; transition: width .2s; }
 .scratch-skip { font-size: 15px; padding: 8px 16px; opacity: .8; }
 .confetti-full { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10000; }
+
+/* ---- Elige entre dos ---- */
+.choice-dots { display: flex; justify-content: center; gap: 6px; margin: 2px 0 14px; flex-wrap: wrap; }
+.choice-dots i { width: 9px; height: 9px; border-radius: 50%; background: #e8dccd; transition: background .3s, transform .3s; }
+.choice-dots i.done { background: var(--gold); }
+.choice-dots i.now { background: var(--red); transform: scale(1.35); }
+.choice-round { position: relative; display: grid; grid-template-columns: 1fr 14px 1fr; align-items: stretch; }
+.choice-card {
+  position: relative; grid-row: 1; min-height: 150px; padding: 18px 12px; border: 0; border-radius: 18px; cursor: pointer;
+  font: 700 clamp(19px, 5vw, 24px)/1.2 var(--font-serif); text-wrap: balance; color: #fff;
+  display: grid; place-items: center; text-align: center; box-shadow: 0 14px 26px -16px rgba(42, 27, 24, .6);
+}
+.choice-card.a { background: linear-gradient(155deg, #d3203d, var(--red-2)); }
+.choice-card.b { background: linear-gradient(155deg, #2a8a5a, var(--green-2)); }
+.choice-card.picked { box-shadow: 0 0 0 4px var(--gold-2), 0 18px 30px -14px rgba(201, 162, 74, .9); }
+.choice-card:disabled { cursor: default; }
+.choice-heart { position: absolute; top: 8px; right: 10px; font-size: 22px; color: #ffe08a; }
+.choice-or {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--paper); color: var(--red); font: 400 30px/1 var(--font-script);
+  box-shadow: 0 0 0 3px var(--gold), 0 6px 14px -6px rgba(0,0,0,.4); pointer-events: none;
+}
+.choice-reveal { min-height: 112px; text-align: center; margin-top: 16px; }
+.letter .choice-guess { font: 700 clamp(18px, 4.6vw, 21px)/1.3 var(--font-serif); margin: 0 0 10px; }
+.letter .choice-guess.hit { color: var(--green); }
+.letter .choice-guess.miss { color: var(--red); }
+.choice-reveal .btn { font-size: 18px; padding: 11px 26px; border-radius: 999px; }
+.choice-score {
+  display: grid; justify-items: center; gap: 2px; margin: 4px auto 16px; padding: 16px 12px; border-radius: 18px; text-align: center;
+  background: radial-gradient(circle at 50% 0%, #fff6dc, #f6e6bf); box-shadow: inset 0 0 0 2px var(--gold);
+}
+.choice-score-k { font: 700 14px/1 var(--font-serif); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.choice-score-v { font: 700 56px/1 var(--font-serif); color: var(--red); font-variant-numeric: lining-nums tabular-nums; }
+.choice-score-v small { font-size: 24px; color: var(--ink); }
+.choice-score-t { font: 600 18px/1.3 var(--font-serif); }
+.choice-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.choice-list li { display: grid; grid-template-columns: 1fr auto 1fr 22px; align-items: center; gap: 6px; font-size: 16px; line-height: 1.25; padding: 6px 8px; border-radius: 10px; background: #fbf4e8; }
+.choice-list li span { color: var(--mute); }
+.choice-list li span:nth-of-type(2) { text-align: right; }
+.choice-list li span.on { color: var(--ink); font-weight: 700; text-decoration: underline 2px var(--gold); text-underline-offset: 3px; }
+.choice-list li i { font: 400 20px/1 var(--font-script); color: var(--red); }
+.choice-list li b { text-align: center; }
+.choice-list li b.hit { color: var(--green); }
+.choice-list li b.miss { color: var(--red); }
+.choice-ed-row { display: grid; grid-template-columns: 22px 1fr 1fr auto auto; gap: 6px; align-items: center; }
+.choice-ed-n { font-weight: 700; color: var(--mute); text-align: right; }
+.choice-ed-guess { display: flex; gap: 4px; }
+.choice-ed-guess button { border: 1.5px solid var(--line); background: #fff; border-radius: 8px; width: 34px; height: 34px; font-weight: 700; cursor: pointer; }
+.choice-ed-guess button.on { background: var(--gold); border-color: var(--gold); color: #fff; }
+.choice-ed-row .btn-alt { padding: 6px 10px; font-size: 14px; }
+@media (max-width: 560px) { .choice-ed-row { grid-template-columns: 22px 1fr auto; } .choice-ed-row input:nth-of-type(2) { grid-column: 2; } .choice-ed-guess { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; } .choice-ed-row > .btn-alt { grid-column: 3; } }
+
+/* ---- Puzzle ---- */
+.pz-pick { display: grid; gap: 10px; margin: 8px auto 4px; max-width: 320px; }
+.pz-pick .btn { font: 700 19px/1.2 var(--font-serif); padding: 13px 18px; border-radius: 14px; display: grid; gap: 2px; }
+.pz-pick .btn small { font: 500 14px/1.2 var(--font-serif); opacity: .85; }
+.pz-stats { font-variant-numeric: lining-nums; display: flex; justify-content: space-between; font: 700 16px/1 var(--font-serif); color: var(--mute); margin: 0 auto 8px; max-width: 360px; font-variant-numeric: tabular-nums; }
+.pz-board {
+  position: relative; display: grid; gap: 3px; margin: 0 auto; padding: 3px; border-radius: 12px; background: #2a1b18;
+  box-shadow: 0 16px 30px -18px rgba(0,0,0,.7); overflow: hidden; touch-action: manipulation; transition: gap .5s, padding .5s, box-shadow .6s;
+}
+.pz-tile { border: 0; padding: 0; margin: 0; border-radius: 5px; background-repeat: no-repeat; cursor: pointer; transition: border-radius .5s, box-shadow .2s, filter .2s; -webkit-tap-highlight-color: transparent; }
+.pz-tile.sel { box-shadow: inset 0 0 0 3px #ffe08a, 0 0 0 2px #ffe08a; filter: brightness(1.12); z-index: 2; }
+.pz-tile.ok { box-shadow: inset 0 0 0 1.5px rgba(255, 224, 138, .5); }
+.pz-tile:disabled { cursor: default; }
+.pz-board.solved { gap: 0; padding: 0; box-shadow: 0 0 0 4px var(--gold), 0 0 34px 6px rgba(201, 162, 74, .65); }
+.pz-board.solved .pz-tile { border-radius: 0; }
+.pz-peek, .pz-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 5; }
+.pz-shine { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); }
+.pz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.pz-actions .btn-alt { font-size: 15px; padding: 9px 14px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.letter .pz-done { text-align: center; font: 700 clamp(18px, 4.6vw, 21px)/1.35 var(--font-serif); margin-top: 14px; }
+
+/* ---- Tú eliges el plan ---- */
+.plan-progress { height: 6px; border-radius: 3px; background: #efe4d4; overflow: hidden; margin: 0 0 12px; }
+.plan-progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--red)); transition: width .35s; }
+.letter .plan-step-k { margin: 0; font: 700 13px/1 var(--font-serif); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
+.plan-step-t { margin: 4px 0 12px; font: 700 clamp(24px, 6vw, 30px)/1.15 var(--font-serif); color: var(--ink); }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-chip {
+  border: 0; border-radius: 999px; padding: 11px 16px; min-height: 44px; cursor: pointer; background: #fff; color: var(--ink);
+  font: 600 17px/1.2 var(--font-serif); box-shadow: inset 0 0 0 1.5px #dccbb4; transition: background .2s, color .2s, box-shadow .2s;
+}
+.plan-chip.on { background: var(--red); color: #fff; box-shadow: 0 6px 14px -8px rgba(200, 16, 46, .8); }
+.plan-other { display: flex; gap: 8px; margin-top: 12px; }
+.plan-other input { flex: 1; min-width: 0; border: 0; border-bottom: 2px dashed #cdb89a; background: transparent; padding: 8px 2px; font: 500 17px/1.2 var(--font-serif); color: var(--ink); }
+.plan-other input:focus { outline: none; border-bottom-color: var(--red); }
+.plan-other .btn-alt { padding: 8px 14px; font-size: 15px; }
+.plan-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; }
+.plan-nav .btn-alt { font-size: 15px; padding: 9px 14px; }
+.plan-review { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.plan-review button, .plan-review.static li {
+  width: 100%; display: grid; grid-template-columns: 28px auto 1fr auto; gap: 8px; align-items: center; text-align: left; cursor: pointer;
+  border: 0; border-radius: 12px; padding: 10px 12px; background: #fbf4e8; color: var(--ink); font: 500 17px/1.25 var(--font-serif);
+}
+.plan-review.static li { grid-template-columns: auto 1fr; cursor: default; font-size: 15px; }
+.plan-name { font-weight: 700; color: var(--mute); }
+.plan-val { font-weight: 700; }
+.plan-ico { font-size: 20px; text-align: center; }
+.plan-card {
+  position: relative; margin: 4px 0 16px; padding: 20px 18px 18px; border-radius: 16px; transform-origin: 50% 0;
+  background: linear-gradient(160deg, #fffdf8, #fbefd9); box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 0 6px #fffaf1, inset 0 0 0 7.5px var(--gold-2), 0 18px 34px -20px rgba(42,27,24,.6);
+}
+.plan-card-k { text-align: center; font: 700 13px/1 var(--font-serif); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+.plan-card-t { text-align: center; font: 400 clamp(36px, 9vw, 46px)/1.1 var(--font-script); color: var(--red); margin: 4px 0 10px; }
+.plan-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plan-card li { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: baseline; border-bottom: 1px dashed #e2cfb0; padding-bottom: 6px; }
+.plan-card li .plan-ico { grid-row: span 2; align-self: center; }
+.plan-card li .plan-name { font: 700 12px/1.2 var(--font-serif); letter-spacing: .1em; text-transform: uppercase; }
+.plan-card li .plan-val { font: 700 19px/1.25 var(--font-serif); }
+.plan-stamp {
+  display: block; width: max-content; margin: 14px auto 0; padding: 6px 14px; border-radius: 8px; color: var(--green); border: 3px solid var(--green);
+  font: 700 18px/1 var(--font-serif); letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.65); pointer-events: none;
+}
+.form textarea.short { min-height: 90px; }
+.letter .pz-done, .choice-list li { font-variant-numeric: lining-nums; }
