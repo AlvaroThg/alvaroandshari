@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { DayView } from "@/lib/calendar";
 import { Confetti } from "./Confetti";
@@ -28,66 +28,91 @@ function Paragraphs({ text }: { text?: string }) {
   return <>{text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p.split("\n").map((l, j, a) => <span key={j}>{l}{j < a.length - 1 && <br />}</span>)}</p>)}</>;
 }
 
-// ---------- Cofre (SVG) ----------
-function Chest({ state, small }: { state: "locked" | "unlocking" | "open"; small?: boolean }) {
+// ---------- Cofre ----------
+// Cada pieza es una capa HTML con su SVG (mismo viewBox), en el orden real de adelante hacia atrás.
+// Los giros se hacen en las capas HTML porque motion no respeta el transform-origin dentro de un SVG.
+const CHEST_VB = "0 0 220 175";
+const CHEST_HINGE = "50% 43.43%"; // bisagra: y = 76 de 175
+const LOCK_CENTER = "50% 54.9%"; // candado: y = 96 de 175
+
+function Chest({ state, small }: { state: "locked" | "open"; small?: boolean }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const open = state === "open";
-  const unlocking = state !== "locked";
+  const W = `w${uid}`, WI = `wi${uid}`, G = `g${uid}`, GL = `gl${uid}`;
   return (
-    <div className={`chest ${small ? "small" : ""} ${open ? "is-open" : ""}`}>
-      {open && <motion.div className="chest-rays" initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1, rotate: 360 }} transition={{ opacity: { duration: 0.6, delay: 0.5 }, scale: { duration: 0.8, delay: 0.5 }, rotate: { duration: 18, repeat: Infinity, ease: "linear" } }} aria-hidden="true" />}
-      <svg viewBox="0 0 220 175" className="chest-svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9a5531" /><stop offset="1" stopColor="#5a2c15" /></linearGradient>
-          <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7dc8c" /><stop offset=".5" stopColor="#c99a35" /><stop offset="1" stopColor="#f3d27a" /></linearGradient>
-          <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff6c8" /><stop offset="1" stopColor="#ffd56b" stopOpacity="0" /></radialGradient>
-        </defs>
-        <ellipse cx="110" cy="166" rx="92" ry="7" fill="rgba(0,0,0,.18)" />
-        {/* luz que sale de adentro */}
-        {open && <motion.ellipse cx="110" cy="74" rx="95" ry="34" fill="url(#glow)" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.85] }} transition={{ duration: 1.2, delay: 0.35 }} />}
-        {/* cuerpo */}
-        <rect x="18" y="74" width="184" height="86" rx="10" fill="url(#wood)" stroke="#3a1a0b" strokeWidth="3" />
-        {[96, 118, 140].map((y) => <path key={y} d={`M22,${y} H198`} stroke="#4a220f" strokeWidth="2" opacity=".55" />)}
-        <rect x="42" y="74" width="13" height="86" fill="url(#gold)" />
-        <rect x="165" y="74" width="13" height="86" fill="url(#gold)" />
-        <rect x="18" y="150" width="184" height="10" rx="4" fill="url(#gold)" opacity=".9" />
-        {/* tapa abierta: se ve el interior, inclinada hacia atrás */}
-        {open && (
-          <motion.g initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.55, ease: [0.3, 0.7, 0.3, 1] }}>
-            <path d="M22,76 L40,22 Q110,10 180,22 L198,76 Z" fill="#4a220f" stroke="#3a1a0b" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M32,72 L46,30 Q110,20 174,30 L188,72 Z" fill="#6b3a1f" />
-            <path d="M40,22 Q110,10 180,22" fill="none" stroke="url(#gold)" strokeWidth="6" />
-            <path d="M22,76 L40,22 M198,76 L180,22" stroke="url(#gold)" strokeWidth="4" />
-          </motion.g>
-        )}
-        {/* tapa cerrada: se levanta y desaparece al abrir */}
-        <motion.g
-          initial={false}
-          animate={open ? { y: [0, -14], opacity: [1, 0] } : { y: 0, opacity: 1 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-        >
-          <path d="M18,76 V56 Q18,20 110,20 Q202,20 202,56 V76 Z" fill="url(#wood)" stroke="#3a1a0b" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M42,76 V30 Q47,26 55,25 V76 Z M165,25 Q173,26 178,30 V76 H165 Z" fill="url(#gold)" />
-          <path d="M18,70 H202" stroke="url(#gold)" strokeWidth="7" />
-        </motion.g>
-        {/* candado */}
-        <motion.g
-          initial={false}
-          animate={unlocking ? { y: [0, -6, 70], rotate: [0, -8, 28], opacity: [1, 1, 0] } : { y: 0, rotate: 0, opacity: 1 }}
-          transition={{ duration: 0.85, times: [0, 0.3, 1], ease: "easeIn" }}
-          style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
-        >
-          <motion.path d="M98,82 V72 Q98,58 110,58 Q122,58 122,72 V82" fill="none" stroke="#b9b9c4" strokeWidth="6" strokeLinecap="round" animate={unlocking ? { y: -8 } : { y: 0 }} transition={{ duration: 0.25 }} />
-          <rect x="91" y="80" width="38" height="32" rx="6" fill="url(#gold)" stroke="#7a5512" strokeWidth="2.5" />
-          <path d="M110,104 C103,99 101,94 104,91 C106,89 109,90 110,92 C111,90 114,89 116,91 C119,94 117,99 110,104Z" fill="#8a0c22" />
-        </motion.g>
-      </svg>
+    <div className={`chest ${small ? "small" : ""}`}>
       {open && (
-        <div className="chest-sparkles" aria-hidden="true">
-          {Array.from({ length: 14 }, (_, i) => (
-            <motion.i key={i} style={{ left: `${20 + ((i * 37) % 60)}%` }} initial={{ y: 40, opacity: 0, scale: 0.4 }} animate={{ y: -90 - (i % 4) * 25, opacity: [0, 1, 0], scale: [0.4, 1, 0.6] }} transition={{ duration: 1.6, delay: 0.5 + i * 0.07, repeat: Infinity, repeatDelay: 0.8 }}>✦</motion.i>
-          ))}
-        </div>
+        <motion.div className="chest-rays" initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1, rotate: 360 }}
+          transition={{ opacity: { duration: 0.6, delay: 1.0 }, scale: { duration: 0.9, delay: 1.0 }, rotate: { duration: 18, repeat: Infinity, ease: "linear" } }} aria-hidden="true" />
       )}
+      <div className="chest-stage" aria-hidden="true">
+        {/* 1 (atrás): tapa abierta, se ve su interior; aparece cuando la cerrada ya se plegó */}
+        {open && (
+          <motion.div className="chest-layer" style={{ transformOrigin: CHEST_HINGE }} initial={{ scaleY: 0.04, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
+            transition={{ scaleY: { delay: 0.9, duration: 0.5, ease: [0.2, 0.9, 0.3, 1.2] }, opacity: { delay: 0.9, duration: 0.05 } }}>
+            <svg viewBox={CHEST_VB}>
+              <path d="M22,77 L36,22 Q110,6 184,22 L198,77 Z" fill={`url(#${WI})`} stroke="#3a1a0b" strokeWidth="3" strokeLinejoin="round" />
+              <path d="M34,74 L45,30 Q110,17 175,30 L186,74 Z" fill="#8a4b2a" opacity=".45" />
+              <path d="M36,22 Q110,6 184,22" fill="none" stroke={`url(#${G})`} strokeWidth="6" strokeLinecap="round" />
+              <path d="M22,77 L36,22 M198,77 L184,22" stroke={`url(#${G})`} strokeWidth="4" />
+            </svg>
+          </motion.div>
+        )}
+        {/* 2: la luz de adentro, asoma por encima del borde del cuerpo */}
+        {open && (
+          <motion.div className="chest-layer" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.85] }} transition={{ delay: 1.0, duration: 1.1 }}>
+            <svg viewBox={CHEST_VB}><ellipse cx="110" cy="80" rx="94" ry="32" fill={`url(#${GL})`} /></svg>
+          </motion.div>
+        )}
+        {/* 3: destellos que salen de adentro (detrás del frente) */}
+        {open && (
+          <div className="chest-sparkles">
+            {Array.from({ length: 14 }, (_, i) => (
+              <motion.i key={i} style={{ left: `${18 + ((i * 37) % 62)}%` }} initial={{ y: 10, opacity: 0, scale: 0.4 }} animate={{ y: -80 - (i % 4) * 22, opacity: [0, 1, 0], scale: [0.4, 1, 0.6] }}
+                transition={{ duration: 1.6, delay: 1.15 + i * 0.07, repeat: Infinity, repeatDelay: 0.8 }}>✦</motion.i>
+            ))}
+          </div>
+        )}
+        {/* 4: cuerpo del cofre */}
+        <div className="chest-layer">
+          <svg viewBox={CHEST_VB}>
+            <defs>
+              <linearGradient id={W} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9a5531" /><stop offset="1" stopColor="#5a2c15" /></linearGradient>
+              <linearGradient id={WI} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2e1408" /><stop offset="1" stopColor="#5e3019" /></linearGradient>
+              <linearGradient id={G} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7dc8c" /><stop offset=".5" stopColor="#c99a35" /><stop offset="1" stopColor="#f3d27a" /></linearGradient>
+              <radialGradient id={GL} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff6c8" /><stop offset="1" stopColor="#ffd56b" stopOpacity="0" /></radialGradient>
+            </defs>
+            <ellipse cx="110" cy="166" rx="92" ry="7" fill="rgba(0,0,0,.18)" />
+            <rect x="18" y="74" width="184" height="86" rx="10" fill={`url(#${W})`} stroke="#3a1a0b" strokeWidth="3" />
+            {[96, 118, 140].map((y) => <path key={y} d={`M22,${y} H198`} stroke="#4a220f" strokeWidth="2" opacity=".55" />)}
+            <rect x="42" y="74" width="13" height="86" fill={`url(#${G})`} />
+            <rect x="165" y="74" width="13" height="86" fill={`url(#${G})`} />
+            <rect x="18" y="150" width="184" height="10" rx="4" fill={`url(#${G})`} opacity=".9" />
+            {open && <path d="M21,75 H199" stroke="#2e1408" strokeWidth="3" />}
+          </svg>
+        </div>
+        {/* 5: tapa cerrada; al abrir se pliega hacia la bisagra (como si girara hacia atrás) */}
+        <motion.div className="chest-layer" style={{ transformOrigin: CHEST_HINGE }} initial={{ scaleY: 1, opacity: 1 }}
+          animate={open ? { scaleY: 0.04, opacity: 0 } : { scaleY: 1, opacity: 1 }}
+          transition={{ scaleY: { delay: 0.62, duration: 0.28, ease: "easeIn" }, opacity: { delay: 0.88, duration: 0.03 } }}>
+          <svg viewBox={CHEST_VB}>
+            <path d="M18,76 V56 Q18,20 110,20 Q202,20 202,56 V76 Z" fill={`url(#${W})`} stroke="#3a1a0b" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M42,76 V30 Q47,26 55,25 V76 Z M165,25 Q173,26 178,30 V76 H165 Z" fill={`url(#${G})`} />
+            <path d="M18,70 H202" stroke={`url(#${G})`} strokeWidth="7" />
+          </svg>
+        </motion.div>
+        {/* 6 (adelante): candado; primero se suelta el arco, luego se desvanece. Termina antes de que se mueva la tapa. */}
+        <motion.div className="chest-layer" style={{ transformOrigin: LOCK_CENTER }} initial={{ scale: 1, opacity: 1 }}
+          animate={open ? { scale: [1, 1.18, 0.55], opacity: [1, 1, 0] } : { scale: 1, opacity: 1 }}
+          transition={{ delay: 0.24, duration: 0.36, times: [0, 0.35, 1], ease: "easeIn" }}>
+          <svg viewBox={CHEST_VB}>
+            <motion.path d="M98,82 V72 Q98,58 110,58 Q122,58 122,72 V82" fill="none" stroke="#b9b9c4" strokeWidth="6" strokeLinecap="round"
+              initial={{ y: 0 }} animate={open ? { y: -9 } : { y: 0 }} transition={{ duration: 0.2 }} />
+            <rect x="91" y="80" width="38" height="32" rx="6" fill={`url(#${G})`} stroke="#7a5512" strokeWidth="2.5" />
+            <path d="M110,104 C103,99 101,94 104,91 C106,89 109,90 110,92 C111,90 114,89 116,91 C119,94 117,99 110,104Z" fill="#8a0c22" />
+          </svg>
+        </motion.div>
+      </div>
     </div>
   );
 }
@@ -272,39 +297,74 @@ function Lock({ code, onOpen }: { code: string[]; onOpen: () => void }) {
 }
 
 // ---------- Sobre con sello de lacre ----------
+// Capas de atrás hacia adelante: fondo, solapa abierta, carta, bolsillo, solapa cerrada y sello.
+// El bolsillo nace en las esquinas de arriba y su punta queda por encima de la de la solapa,
+// así la carta no se asoma mientras está cerrado.
+const ENV_VB = "0 -100 260 290";
+const ENV_HINGE = "50% 42.07%"; // borde de arriba: y = 22 (de -100 a 190)
+const SEAL_CENTER = "50% 68.97%"; // sello: y = 100
+
 function Envelope({ onOpen }: { onOpen: () => void }) {
   const [broken, setBroken] = useState(false);
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
     <div className="aniv-env">
       <motion.button
         className="aniv-env-btn"
-        onClick={() => { if (broken) return; setBroken(true); if (navigator.vibrate) navigator.vibrate(30); setTimeout(onOpen, 1500); }}
-        initial={{ y: 60, opacity: 0, scale: 0.8 }}
-        animate={broken ? { y: [0, 0, -30], opacity: [1, 1, 0], scale: [1, 1.02, 1.1] } : { y: 0, opacity: 1, scale: 1 }}
-        transition={broken ? { duration: 1.5, times: [0, 0.6, 1] } : { type: "spring", stiffness: 160, damping: 14 }}
+        onClick={() => { if (broken) return; setBroken(true); if (navigator.vibrate) navigator.vibrate(30); setTimeout(onOpen, 2000); }}
+        initial={{ y: 60, opacity: 0, scale: 0.85 }}
+        animate={{ y: 0, opacity: 1, scale: 1 }}
+        transition={{ type: "spring", stiffness: 160, damping: 15 }}
         aria-label="Romper el sello y abrir la carta"
       >
-        <svg viewBox="0 -100 260 290" className="env-svg" aria-hidden="true">
-          <rect x={10} y={20} width={240} height={150} rx={10} fill="#e9d3b0" stroke="#2b1a12" strokeWidth={3} />
-          <motion.g initial={{ y: 0 }} animate={broken ? { y: -95 } : { y: 0 }} transition={{ delay: 0.55, duration: 0.7, ease: [0.3, 0.7, 0.3, 1] }}>
-            <rect x={36} y={30} width={188} height={120} rx={4} fill="#fffdf7" stroke="#cdb89a" strokeWidth={2} />
-            {[52, 70, 88, 106].map((y) => <path key={y} d={`M52,${y} H${y === 106 ? 150 : 208}`} stroke="#c9d6ea" strokeWidth={2} />)}
-          </motion.g>
-          <path d="M10,60 L130,128 L250,60 V160 Q250,170 240,170 H20 Q10,170 10,160 Z" fill="#f3e2c4" stroke="#2b1a12" strokeWidth={3} strokeLinejoin="round" />
-          <motion.path d="M12,22 L130,104 L248,22 Z" fill="#e2c79c" stroke="#2b1a12" strokeWidth={3} strokeLinejoin="round"
-            style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }} initial={false} animate={broken ? { scaleY: -1 } : { scaleY: 1 }} transition={{ delay: 0.3, duration: 0.45 }} />
-          {/* sello partido en dos mitades */}
+        <div className="env-stage" aria-hidden="true">
+          {/* fondo (interior del sobre) */}
+          <div className="env-layer"><svg viewBox={ENV_VB}><rect x={10} y={20} width={240} height={150} rx={10} fill="#d6b98c" stroke="#2b1a12" strokeWidth={3} /></svg></div>
+          {/* solapa abierta: detrás de la carta; aparece cuando la cerrada ya se plegó */}
+          <motion.div className="env-layer" style={{ transformOrigin: ENV_HINGE }} initial={{ scaleY: 0, opacity: 0 }}
+            animate={broken ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
+            transition={{ scaleY: { delay: 0.66, duration: 0.34, ease: "easeOut" }, opacity: { delay: 0.66, duration: 0.02 } }}>
+            <svg viewBox={ENV_VB}><path d="M10,22 L130,-62 L250,22 Z" fill="#cfae7c" stroke="#2b1a12" strokeWidth={3} strokeLinejoin="round" /></svg>
+          </motion.div>
+          {/* la carta: sale hacia arriba, por delante de la solapa y por detrás del bolsillo */}
+          <motion.div className="env-layer" initial={{ y: "0%" }} animate={broken ? { y: "-26%" } : { y: "0%" }} transition={{ delay: 1.0, duration: 0.75, ease: [0.3, 0.7, 0.3, 1] }}>
+            <svg viewBox={ENV_VB}>
+              <rect x={30} y={28} width={200} height={128} rx={4} fill="#fffdf7" stroke="#cdb89a" strokeWidth={2} />
+              {[50, 68, 86, 104].map((y) => <path key={y} d={`M48,${y} H${y === 104 ? 150 : 212}`} stroke="#c9d6ea" strokeWidth={2} />)}
+              <path d="M130,132 C123,127 121,122 124,119 C126,117 129,118 130,120 C131,118 134,117 136,119 C139,122 137,127 130,132Z" fill="#c8102e" opacity=".8" />
+            </svg>
+          </motion.div>
+          {/* bolsillo (frente) */}
+          <div className="env-layer">
+            <svg viewBox={ENV_VB}>
+              <path d="M10,22 L130,100 L250,22 V160 Q250,170 240,170 H20 Q10,170 10,160 Z" fill="#f1dfbf" stroke="#2b1a12" strokeWidth={3} strokeLinejoin="round" />
+              <path d="M13,167 L116,96 M247,167 L144,96" stroke="#d9c09a" strokeWidth={2} />
+            </svg>
+          </div>
+          {/* solapa cerrada: se pliega hacia el borde de arriba */}
+          <motion.div className="env-layer" style={{ transformOrigin: ENV_HINGE }} initial={{ scaleY: 1, opacity: 1 }}
+            animate={broken ? { scaleY: 0, opacity: 0 } : { scaleY: 1, opacity: 1 }}
+            transition={{ scaleY: { delay: 0.34, duration: 0.3, ease: "easeIn" }, opacity: { delay: 0.62, duration: 0.03 } }}>
+            <svg viewBox={ENV_VB}><path d="M10,22 L130,106 L250,22 Z" fill="#e4c99e" stroke="#2b1a12" strokeWidth={3} strokeLinejoin="round" /></svg>
+          </motion.div>
+          {/* sello: se parte en dos mitades que salen volando (primero que todo) */}
           {[-1, 1].map((s) => (
-            <motion.g key={s} initial={false} animate={broken ? { x: s * 70, y: 60, rotate: s * 50, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }} transition={{ duration: 0.7, ease: "easeIn" }} style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}>
-              <clipPath id={`half${s}`}><rect x={s < 0 ? 100 : 130} y={70} width={30} height={70} /></clipPath>
-              <g clipPath={`url(#half${s})`}>
-                <circle cx={130} cy={102} r={25} fill="#b3122b" stroke="#7d0b1e" strokeWidth={3} />
-                <path d="M130,115 C118,106 116,99 121,95 C124,93 128,94 130,97 C132,94 136,93 139,95 C144,99 142,106 130,115Z" fill="#f6c9cf" />
-              </g>
-            </motion.g>
+            <motion.div key={s} className="env-layer" style={{ transformOrigin: SEAL_CENTER }} initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
+              animate={broken ? { x: s * 64, y: 46, rotate: s * 48, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
+              transition={{ duration: 0.5, ease: "easeIn" }}>
+              <svg viewBox={ENV_VB}>
+                <clipPath id={`h${uid}${s}`}><rect x={s < 0 ? 100 : 130} y={70} width={30} height={60} /></clipPath>
+                <g clipPath={`url(#h${uid}${s})`}>
+                  <circle cx={130} cy={100} r={24} fill="#b3122b" stroke="#7d0b1e" strokeWidth={3} />
+                  <path d="M130,113 C118,104 116,97 121,93 C124,91 128,92 130,95 C132,92 136,91 139,93 C144,97 142,104 130,113Z" fill="#f6c9cf" />
+                </g>
+              </svg>
+            </motion.div>
           ))}
-        </svg>
-        {!broken && <motion.span className="aniv-env-tip" animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.4 }}>Toca el sello 💌</motion.span>}
+        </div>
+        <motion.span className="aniv-env-tip" animate={broken ? { opacity: 0 } : { opacity: 1, scale: [1, 1.06, 1] }} transition={broken ? { duration: 0.2 } : { repeat: Infinity, duration: 1.4 }}>
+          Toca el sello 💌
+        </motion.span>
       </motion.button>
     </div>
   );

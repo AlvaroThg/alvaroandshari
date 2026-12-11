@@ -924,14 +924,16 @@ button.btn-tree { border: 0; cursor: pointer; }
 .aniv-back { border: 0; background: none; color: var(--red); font: 700 15px/1 var(--font-serif); padding: 4px 0 8px; cursor: pointer; }
 .chest { position: relative; width: min(100%, 300px); margin: 6px auto 4px; }
 .chest.small { width: min(70%, 210px); }
-.chest-svg { position: relative; z-index: 1; width: 100%; height: auto; display: block; overflow: visible; }
+.chest-stage { position: relative; z-index: 1; aspect-ratio: 220 / 175; }
+.chest-layer { position: absolute; inset: 0; }
+.chest-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .chest-rays {
   position: absolute; left: 50%; top: 36%; width: 170%; aspect-ratio: 1; translate: -50% -50%; z-index: 0; pointer-events: none; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, rgba(255, 214, 107, .55) 0deg 8deg, transparent 8deg 22deg);
   -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
 }
-.chest-sparkles { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.chest-sparkles i { position: absolute; top: 40%; font-style: normal; color: #ffcf4d; font-size: 18px; text-shadow: 0 0 8px rgba(255, 207, 77, .9); }
+.chest-sparkles { position: absolute; inset: 0; pointer-events: none; }
+.chest-sparkles i { position: absolute; top: 34%; font-style: normal; color: #ffcf4d; font-size: 18px; text-shadow: 0 0 8px rgba(255, 207, 77, .9); }
 .aniv-slots { display: flex; justify-content: center; gap: 10px; margin: 6px 0 4px; }
 .aniv-slot {
   width: 48px; height: 58px; border-radius: 12px; display: grid; place-items: center; font: 700 30px/1 var(--font-serif); font-variant-numeric: lining-nums;
@@ -989,7 +991,9 @@ button.btn-tree { border: 0; cursor: pointer; }
 
 .aniv-env { display: grid; place-items: center; min-height: 300px; }
 .aniv-env-btn { position: relative; border: 0; background: none; padding: 0; width: min(100%, 300px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.aniv-env-btn .env-svg { width: 100%; height: auto; overflow: visible; }
+.env-stage { position: relative; aspect-ratio: 260 / 290; filter: drop-shadow(0 12px 14px rgba(0,0,0,.22)); }
+.env-layer { position: absolute; inset: 0; }
+.env-layer svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .aniv-env-tip { display: inline-block; margin-top: 4px; font: 700 18px/1 var(--font-serif); color: var(--red); }
 .aniv-paper { padding: 18px 16px 12px; border-radius: 14px; background: #fffdf7; box-shadow: inset 0 0 0 1.5px #ecdcc0, 0 16px 30px -22px rgba(42,27,24,.7); transform-origin: 50% 0; }
 .aniv-letter-t { margin: 0 0 10px; font: 400 clamp(30px, 7vw, 38px)/1.1 var(--font-script); color: var(--red); }
