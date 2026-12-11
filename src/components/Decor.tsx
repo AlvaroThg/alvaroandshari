@@ -142,7 +142,7 @@ export function Hand({ className }: { className?: string }) {
   );
 }
 
-export type Motif = "star" | "snow" | "ornament" | "holly" | "gift" | "bell" | "tree" | "candy";
+export type Motif = "star" | "snow" | "ornament" | "holly" | "gift" | "bell" | "tree" | "candy" | "heart";
 
 export function MotifIcon({ m, className }: { m: Motif; className?: string }) {
   const c = "currentColor";
@@ -200,6 +200,12 @@ export function MotifIcon({ m, className }: { m: Motif; className?: string }) {
         <svg className={className} viewBox="0 0 40 40" aria-hidden="true">
           <path d="M20 2 L30 14 H25 L33 24 H27 L36 34 H4 L13 24 H7 L15 14 H10Z" fill={c} />
           <rect x="17" y="34" width="6" height="5" fill={c} opacity=".8" />
+        </svg>
+      );
+    case "heart":
+      return (
+        <svg className={className} viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 36 C6 26 2 18 2 12 C2 6 7 2 12 2 C16 2 19 5 20 8 C21 5 24 2 28 2 C33 2 38 6 38 12 C38 18 34 26 20 36Z" fill={c} />
         </svg>
       );
     case "candy":

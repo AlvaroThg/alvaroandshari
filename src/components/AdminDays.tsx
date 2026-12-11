@@ -6,6 +6,7 @@ import OpenModal from "./OpenModal";
 import TriviaEditor from "./TriviaEditor";
 import VoiceRecorder from "./VoiceRecorder";
 import AnswerAdmin from "./AnswerAdmin";
+import AnivEditor from "./AnivEditor";
 import { ChoiceGuessAdmin, PlanEditor, ResponseAdmin } from "./ResponseEditors";
 import type { HandConfig } from "@/lib/hand";
 import { formatDayLong, READY_TYPES, TYPE_LABEL, type DayContent, type DayType, type DayView } from "@/lib/calendar";
@@ -78,7 +79,7 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
   ],
 };
 
-function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onPreview: (v: DayView) => void }) {
+function DayEditor({ view, days, year, onPreview }: { view: DayView; days: DayView[]; year: number; onPreview: (v: DayView) => void }) {
   const router = useRouter();
   const [type, setType] = useState<DayType>(view.type ?? "carta");
   const [content, setContent] = useState<DayContent>(view.content ?? {});
@@ -139,6 +140,8 @@ function DayEditor({ view, year, onPreview }: { view: DayView; year: number; onP
       )}
       {type === "trivia" ? (
         <TriviaEditor day={view.day} content={content} setContent={setContent} />
+      ) : type === "aniversario" ? (
+        <AnivEditor day={view.day} days={days} content={content} setContent={setContent} />
       ) : type === "plan" ? (
         <PlanEditor content={content} setContent={setContent} />
       ) : fields ? (
@@ -199,7 +202,7 @@ export default function AdminDays({ days, year, hand }: { days: DayView[]; year:
             </div>
             <details>
               <summary>Editar día {v.day}</summary>
-              <DayEditor view={v} year={year} onPreview={setPreview} />
+              <DayEditor view={v} days={days} year={year} onPreview={setPreview} />
             </details>
           </div>
         </div>

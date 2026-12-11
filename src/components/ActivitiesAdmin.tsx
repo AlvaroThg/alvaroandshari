@@ -51,7 +51,7 @@ export default function ActivitiesAdmin() {
   const payload = (f: Form) => ({ ...f, fixedDate: f.fixedDate || null, blockFrom: f.blockFrom || null, blockTo: f.blockTo || null });
   return (
     <section className="hand-editor">
-      <h2>Frasco de actividades (días de ruleta: 5, 12, 19 y 23)</h2>
+      <h2>Frasco de actividades (días de ruleta: 5, 13, 19 y 23)</h2>
       <p className="lead">Cada vale sale una sola vez. Si tiene fecha fija, solo puede salir hasta esa fecha.</p>
       {items.map((t) => (
         <div key={t.id} className="admin-row" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>

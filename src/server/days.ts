@@ -35,6 +35,7 @@ export async function listDaysFor(user: User): Promise<DayView[]> {
     SELECT o.day, o.opened_at FROM openings o JOIN users u ON u.id = o.user_id WHERE u.role = 'shari'`;
   const openedMap = new Map(opened.map((o) => [o.day, o.opened_at.toISOString()]));
   const t = now();
+  const withPhoto = rows.filter((r) => r.photo_key && r.photo_w && r.photo_h);
   return rows.map((r) => {
     const unlocked = isUnlocked(r.day, t);
     const canSee = unlocked || user.role === "admin";
@@ -52,6 +53,13 @@ export async function listDaysFor(user: User): Promise<DayView[]> {
           ? { w: r.photo_w, h: r.photo_h, v: String(r.updated_at.getTime()) }
           : null;
       view.audio = r.audio_key ? { v: String(r.updated_at.getTime()), ...parseAudioMeta(r.audio_meta) } : null;
+      if (r.type === "aniversario") {
+        // Memorama: fotos de días anteriores (ya desbloqueados cuando este lo está). Las elegidas en el panel o las primeras 6.
+        const chosen = Array.isArray(r.content?.memoDays) ? (r.content.memoDays as unknown[]).map(Number) : [];
+        const prev = withPhoto.filter((p) => p.day < r.day);
+        const pool = chosen.length ? prev.filter((p) => chosen.includes(p.day)) : prev;
+        view.memo = pool.slice(0, 6).map((p) => ({ day: p.day, v: String(p.updated_at.getTime()) }));
+      }
     }
     return view;
   });

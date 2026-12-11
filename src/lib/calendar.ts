@@ -17,6 +17,7 @@ export type DayType =
   | "eleccion"
   | "puzzle"
   | "plan"
+  | "aniversario"
   | "final";
 
 export const TYPE_LABEL: Record<DayType, string> = {
@@ -32,16 +33,17 @@ export const TYPE_LABEL: Record<DayType, string> = {
   eleccion: "Elige entre dos",
   puzzle: "Puzzle",
   plan: "Tú eliges el plan",
+  aniversario: "Aniversario (cofre)",
   final: "Carta final + fuegos",
 };
 
 // Tipos ya construidos (Tanda 1). El resto se muestra como "en preparación".
-export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "voz", "pregunta", "rasca", "eleccion", "puzzle", "plan", "final"];
+export const READY_TYPES: DayType[] = ["carta", "cine", "cancion", "arbol", "ruleta", "trivia", "voz", "pregunta", "rasca", "eleccion", "puzzle", "plan", "aniversario", "final"];
 
 // Orden acordado. Se puede cambiar desde el panel.
 export const DEFAULT_SCHEDULE: Record<number, DayType> = {
   1: "carta", 2: "cine", 3: "cancion", 4: "arbol", 5: "ruleta", 6: "trivia", 7: "voz",
-  8: "pregunta", 9: "cancion", 10: "rasca", 11: "eleccion", 12: "ruleta", 13: "carta",
+  8: "pregunta", 9: "cancion", 10: "rasca", 11: "eleccion", 12: "aniversario", 13: "ruleta",
   14: "puzzle", 15: "trivia", 16: "cine", 17: "cancion", 18: "plan", 19: "ruleta",
   20: "pregunta", 21: "eleccion", 22: "cancion", 23: "ruleta", 24: "voz", 25: "final",
 };
@@ -90,6 +92,8 @@ export type DayView = {
   content?: DayContent;
   photo?: { w: number; h: number; v: string } | null;
   audio?: AudioInfo | null;
+  // Solo en el aniversario: fotos de días anteriores para el memorama.
+  memo?: { day: number; v: string }[];
 };
 
 // Nota de voz de un día: versión (para el caché), duración en segundos y forma de onda (0–1).

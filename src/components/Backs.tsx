@@ -8,6 +8,7 @@ import { ScratchDay } from "./Scratch";
 import { ChoiceDay } from "./Choice";
 import { PuzzleDay } from "./Puzzle";
 import { PlanDay } from "./Plan";
+import { AnniversaryDay } from "./Anniversary";
 
 function paragraphs(text?: string) {
   if (!text) return null;
@@ -195,6 +196,8 @@ export function BackContent({ view }: { view: DayView }) {
       return <PuzzleDay view={view} />;
     case "plan":
       return <PlanDay view={view} />;
+    case "aniversario":
+      return <AnniversaryDay view={view} />;
     case "final":
       return <Final view={view} />;
     default:

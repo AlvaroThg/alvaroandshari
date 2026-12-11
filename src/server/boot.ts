@@ -130,6 +130,21 @@ const MIGRATIONS: { id: number; up: string }[] = [
       );
     `,
   },
+  {
+    // El 12 es el aniversario: pasa a ser el cofre y la ruleta se mueve al 13.
+    // Si la carta del 13 ya estaba escrita, se pasa al aniversario (usa los mismos campos body y signature).
+    id: 8,
+    up: `
+      UPDATE days SET type = 'aniversario', updated_at = now()
+        WHERE day = 12 AND type = 'ruleta' AND NOT EXISTS (SELECT 1 FROM activity_draws WHERE day = 12);
+      UPDATE days d12 SET content = d13.content, updated_at = now()
+        FROM days d13
+        WHERE d12.day = 12 AND d13.day = 13 AND d12.type = 'aniversario' AND d13.type = 'carta'
+          AND d12.content = '{}'::jsonb AND d13.content <> '{}'::jsonb;
+      UPDATE days SET type = 'ruleta', content = '{}'::jsonb, updated_at = now()
+        WHERE day = 13 AND type = 'carta' AND EXISTS (SELECT 1 FROM days WHERE day = 12 AND type = 'aniversario');
+    `,
+  },
 ];
 
 async function migrate() {
