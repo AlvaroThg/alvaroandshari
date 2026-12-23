@@ -36,6 +36,7 @@ export default function ActivitiesAdmin() {
   const [add, setAdd] = useState<Form>(EMPTY);
   const [edit, setEdit] = useState<{ id: number; f: Form } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [dates, setDates] = useState<Record<number, string>>({}); // fecha que se está eligiendo para cada vale
   const load = useCallback(async () => {
     const r = await fetch("/api/admin/activities");
     if (r.ok) setItems((await r.json()).tickets);
@@ -52,7 +53,8 @@ export default function ActivitiesAdmin() {
   return (
     <section className="hand-editor">
       <h2>Frasco de actividades (días de ruleta: 5, 13, 19 y 23)</h2>
-      <p className="lead">Cada vale sale una sola vez. Si tiene fecha fija, solo puede salir hasta esa fecha.</p>
+      <p className="lead">Cada vale sale una sola vez. Si tiene fecha fija, solo puede salir hasta esa fecha. Cuando ya salió, aquí puedes cambiarle la fecha (desde el frasco, como admin, es solo vista previa).</p>
+      {msg && <p className="builder-msg" role="status">{msg}</p>}
       {items.map((t) => (
         <div key={t.id} className="admin-row" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>
           <div className="meta">
@@ -69,6 +71,23 @@ export default function ActivitiesAdmin() {
               <span className="pill">en el frasco</span>
             )}
           </div>
+          {t.draw && edit?.id !== t.id && (
+            <div className="actions">
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                Fecha del vale
+                <input type="date" value={dates[t.id] ?? t.draw.scheduledDate ?? ""} onChange={(e) => setDates({ ...dates, [t.id]: e.target.value })} />
+              </label>
+              <button className="btn" disabled={!(dates[t.id] ?? "") || dates[t.id] === t.draw.scheduledDate}
+                onClick={async () => (await send(`/api/admin/activities/${t.id}`, "PUT", { schedule: dates[t.id] })) && setDates(({ [t.id]: _, ...rest }) => rest)}>
+                Guardar fecha
+              </button>
+              {t.draw.scheduledDate && (
+                <button className="btn light" onClick={() => window.confirm("¿Quitar la fecha? El vale queda «por agendar» y Shari podrá elegirla.") && send(`/api/admin/activities/${t.id}`, "PUT", { schedule: null })}>
+                  Quitar fecha
+                </button>
+              )}
+            </div>
+          )}
           {edit?.id === t.id ? (
             <>
               <Fields f={edit.f} set={(f) => setEdit({ id: t.id, f })} />
@@ -91,7 +110,6 @@ export default function ActivitiesAdmin() {
         <Fields f={add} set={setAdd} />
         <div className="actions">
           <button className="btn" onClick={async () => (await send("/api/admin/activities", "POST", payload(add))) && setAdd(EMPTY)}>Añadir al frasco</button>
-          {msg && <span>{msg}</span>}
         </div>
       </details>
     </section>

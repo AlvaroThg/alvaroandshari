@@ -74,3 +74,18 @@ export async function scheduleTicket(activityId: number, date: string, dryRun = 
   await sql()`UPDATE activity_draws SET scheduled_date = ${date}, scheduled_at = now() WHERE activity_id = ${activityId}`;
   return null;
 }
+
+// Desde el panel: Alvaro pone, cambia o quita la fecha de un vale que ya salió, sin las reglas de Shari
+// (puede ser cualquier día). Si el vale tenía fecha fija, esa fecha fija pasa a ser la nueva;
+// si la quita, el vale queda «por agendar» y Shari puede elegirla en el calendario.
+export async function adminSetSchedule(activityId: number, date: string | null): Promise<string | null> {
+  if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Fecha inválida";
+  const t = (await listTickets()).find((x) => x.id === activityId);
+  if (!t) return "Esa cita no existe";
+  if (!t.draw) return "Ese vale todavía no salió del frasco";
+  await sql().begin(async (tx) => {
+    await tx`UPDATE activity_draws SET scheduled_date = ${date}, scheduled_at = ${date ? new Date() : null} WHERE activity_id = ${activityId}`;
+    if (t.fixedDate) await tx`UPDATE activities SET fixed_date = ${date} WHERE id = ${activityId}`;
+  });
+  return null;
+}
