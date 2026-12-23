@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/server/auth";
 import { getDayRow, isUnlocked, parseDay } from "@/server/days";
 import { getResponse, saveResponse, type DayResponse } from "@/server/responses";
-import { cleanCategories, cleanOwnRounds, hidePicks, parseChoiceData, type ChoiceData, type PlanPick } from "@/lib/responses";
+import { cleanOwnRounds, planCategories, hidePicks, parseChoiceData, type ChoiceData, type PlanPick } from "@/lib/responses";
 
 const TYPES = ["eleccion", "plan"] as const;
 
@@ -47,7 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ day: st
     data = { rounds, guessedAt: null } satisfies ChoiceData;
   } else {
     const picks = Array.isArray(body.picks) ? body.picks : [];
-    const cats = cleanCategories(g.content.categories);
+    const cats = planCategories(g.content.categories);
     if (!cats.length || picks.length !== cats.length) return NextResponse.json({ error: "Falta elegir algo" }, { status: 400 });
     const out: PlanPick[] = [];
     for (let i = 0; i < cats.length; i++) {

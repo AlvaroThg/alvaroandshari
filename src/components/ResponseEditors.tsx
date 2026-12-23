@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { DayContent } from "@/lib/calendar";
-import { categoriesToText, choiceScore, cleanCategories, parseCategoriesText, parseChoiceData, type ChoiceData, type PlanPick } from "@/lib/responses";
+import { DEFAULT_PLAN, categoriesToText, choiceScore, cleanCategories, parseCategoriesText, parseChoiceData, type ChoiceData, type PlanPick } from "@/lib/responses";
 
 type Props = { content: DayContent; setContent: (c: DayContent) => void };
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-BO", { timeZone: "America/La_Paz", dateStyle: "medium", timeStyle: "short" });
@@ -41,9 +41,14 @@ export function PlanEditor({ content, setContent }: Props) {
           }}
         />
       </label>
-      {cats.length > 0 && (
+      {cats.length > 0 ? (
         <small style={{ color: "var(--mute)" }}>
           {cats.length} pasos: {cats.map((c) => `${c.name} (${c.options.length})`).join(" · ")}
+        </small>
+      ) : (
+        <small className="pill warn" style={{ whiteSpace: "normal" }}>
+          {text.trim() ? "No reconozco ningún paso: cada línea necesita «Nombre: opción, opción». " : "Sin pasos propios. "}
+          Mientras tanto ella verá estos pasos genéricos: {DEFAULT_PLAN.map((c) => c.name).join(", ")}.
         </small>
       )}
       <Text k="note" label="Mensaje cuando lo envía (opcional)" area placeholder="Recibido. Yo me encargo del resto 😌" content={content} setContent={setContent} />

@@ -61,6 +61,19 @@ export function cleanCategories(raw: unknown): PlanCategory[] {
     .slice(0, 10);
 }
 
+// Pasos genéricos para «Tú eliges el plan» cuando el panel no tiene ninguno válido
+// (así el día nunca se queda en «preparando»). Nada personal: el plan de verdad se escribe en el panel.
+export const DEFAULT_PLAN: PlanCategory[] = [
+  { name: "Lugar", options: ["Un café bonito", "Un mirador", "El parque", "En casa, todo preparado"] },
+  { name: "Comida", options: ["Pizza", "Sushi", "Algo dulce", "Cocinamos juntos"] },
+  { name: "Actividad", options: ["Película", "Juegos de mesa", "Caminar y conversar", "Fotos juntos"] },
+  { name: "Hora", options: ["Por la mañana", "Por la tarde", "Al atardecer", "De noche"] },
+];
+export const planCategories = (raw: unknown): PlanCategory[] => {
+  const c = cleanCategories(raw);
+  return c.length ? c : DEFAULT_PLAN;
+};
+
 // «Lugar: Parque, Cine, Cafetería» → una categoría por línea.
 export function parseCategoriesText(text: string): PlanCategory[] {
   return cleanCategories(

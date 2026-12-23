@@ -53,7 +53,7 @@ export default function ActivitiesAdmin() {
   return (
     <section className="hand-editor">
       <h2>Frasco de actividades (días de ruleta: 5, 13, 19 y 23)</h2>
-      <p className="lead">Cada vale sale una sola vez. Si tiene fecha fija, solo puede salir hasta esa fecha. Cuando ya salió, aquí puedes cambiarle la fecha (desde el frasco, como admin, es solo vista previa).</p>
+      <p className="lead">Cada vale sale una sola vez. Si tiene fecha fija, solo puede salir hasta esa fecha. Cuando ya salió, puedes cambiarle la fecha aquí (cualquier día) o desde el frasco (con las mismas reglas que Shari).</p>
       {msg && <p className="builder-msg" role="status">{msg}</p>}
       {items.map((t) => (
         <div key={t.id} className="admin-row" style={{ gridTemplateColumns: "minmax(0,1fr)" }}>

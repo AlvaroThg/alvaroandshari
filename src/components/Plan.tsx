@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { DayView } from "@/lib/calendar";
-import { cleanCategories, type PlanPick } from "@/lib/responses";
+import { planCategories, type PlanPick } from "@/lib/responses";
 import { Confetti } from "./Confetti";
 
 type Saved = { data: PlanPick[]; createdAt: string; updatedAt: string };
@@ -53,7 +53,7 @@ function Invitation({ items, stamp }: { items: { name: string; value: string }[]
 // Reverso de «Tú eliges el plan»: ella arma la cita paso a paso y se la manda a Alvaro.
 export function PlanDay({ view }: { view: DayView }) {
   const c = view.content ?? {};
-  const cats = cleanCategories(c.categories);
+  const cats = planCategories(c.categories);
   const key = `aas-plan-${view.day}`;
   const [phase, setPhase] = useState<"loading" | "intro" | "steps" | "review" | "done">("loading");
   const [step, setStep] = useState(0);
