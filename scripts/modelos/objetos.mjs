@@ -1,0 +1,152 @@
+// La perrita, el osito, el cascanueces, el caballito y el tren. Frente = +z, el suelo en y = 0.
+import { S, U, sub, sph, ell, cap, box, chain, mirror, rot, squash, move, tuft, noise, fbm, rng, smooth, clamp } from "./sdf.mjs";
+import { Part, rbox, ball, lathe, drum, tube, eye, mixc, curve, extrude, shape } from "./taller.mjs";
+import { fur, ringPts, brush, snap } from "./pelaje.mjs";
+import { M, GOLD, bowGeometry, sheet, flakeAt, bulbC, twig } from "./decoracion.mjs";
+import * as THREE from "three";
+const PI = Math.PI, floorCut = (x, y) => y + 0.0015;
+
+// ================= PERROS =================
+const DOGS = {
+  // blanca, con orejas y lomo café
+  blanca: { iris: "#4a2812", iris2: "#a8682c", nose: "#2a1c1a", ear: ["#7d4824", "#b0713f"], mouth: "#4a2e28", collar: "#c2142e",
+    body: (x, y, z, a, b, c) => { const k = brush(0.12 - Math.hypot(x * 0.75, (y - 0.33) * 0.62, z + 0.155), 0.016, x, y, z, 0.9), n = noise(x * 55, y * 16, z * 55, 3); return { c: mixc(mixc("#fffaf1", "#e2d3c0", clamp(0.42 - b * 0.5 + (n - 0.5) * 0.35)), mixc("#8f552c", "#b87843", n), k), r: 0.72, f: 0.9 }; },
+    head: (x, y, z, a, b, c) => { const n = noise(x * 55, y * 20, z * 55, 5), k = brush(Math.min(Math.abs(x) - 0.052, y - 0.0, 0.075 - z), 0.01, x, y, z, 0.6); return { c: mixc(mixc("#fffbf4", "#e8d8c4", clamp(0.36 - b * 0.45 + (n - 0.5) * 0.3)), mixc("#8f552c", "#b87843", n), k), r: 0.72, f: 0.85 }; } },
+  // rottweiler flaca y viejita: negra, fuego claro y hocico canoso
+  rottie: { iris: "#3a2010", iris2: "#8a5426", nose: "#171212", ear: ["#1a1615", "#332b29"], mouth: "#120d0c", collar: "#6b2fa0",
+    body: (x, y, z, a, b, c) => { const n = noise(x * 55, y * 16, z * 55, 3), legs = Math.max(brush(0.125 - y, 0.02, x, y, z, 0.7) * smooth(-0.02, 0.05, z), brush(0.055 - Math.hypot((Math.abs(x) - 0.048) * 1.0, (y - 0.345) * 1.1, 0), 0.012, x, y, z, 0.7) * smooth(0.3, 0.7, c)); return { c: mixc(mixc("#1c1817", "#3d3532", clamp(0.5 * b + 0.35 + (n - 0.5) * 0.5)), mixc("#c08a54", "#dcb283", n), legs), r: 0.6, f: 0.7 }; },
+    head: (x, y, z, a, b, c) => { const n = noise(x * 60, y * 22, z * 60, 5), ax = Math.abs(x), tan = Math.max(brush(0.07 - Math.hypot(ax * 0.8 - 0.022, y + 0.045, (z - 0.13) * 0.8), 0.012, x, y, z, 0.6), brush(0.017 - Math.hypot(ax - 0.045, y - 0.07, 0), 0.006, x, y, z, 0.4) * smooth(0.04, 0.07, z)), grey = smooth(0.05, 0.028, Math.hypot(x, y + 0.05, (z - 0.165) * 0.9)) * 0.75 + brush(0.03 - Math.hypot(ax - 0.05, y - 0.03, 0), 0.02, x, y, z, 1) * smooth(0.05, 0.08, z) * 0.22; return { c: mixc(mixc(mixc("#1c1817", "#3a3230", clamp(0.5 * b + 0.3 + (n - 0.5) * 0.5)), mixc("#c08a54", "#dcb283", n), tan), "#d9d0c6", clamp(grey)), r: 0.6, f: 0.7 }; } },
+};
+function dogSit(kind) {
+  const C = DOGS[kind], thin = kind === "rottie" ? 0.86 : 1, B = new Part("body"), T = new Part("tail", [0, 0.1, -0.235]);
+  const flow = (x, y, z) => [x * 0.8, -1, z * 0.4];
+  const base = S(0.08, ell(0, 0.155, -0.075, 0.142 * thin, 0.158, 0.165), ell(0, 0.31, 0.02, 0.112 * thin, 0.175, 0.118), ell(0, 0.36, 0.075, 0.088 * thin, 0.115, 0.075), ell(0, 0.47, 0.045, 0.082 * thin, 0.085, 0.08), mirror(ell(0.102 * thin, 0.125, -0.005, 0.062 * thin, 0.115, 0.125)));
+  const legs = mirror(S(0.028, cap(0.062, 0.29, 0.085, 0.06, 0.05, 0.14, 0.047 * thin, 0.036 * thin), ell(0.06, 0.03, 0.155, 0.042, 0.031, 0.054), sph(0.04, 0.026, 0.196, 0.0165), sph(0.06, 0.028, 0.204, 0.0175), sph(0.08, 0.026, 0.196, 0.0165)));
+  const hind = mirror(S(0.02, ell(0.118 * thin + 0.004, 0.034, 0.105, 0.043, 0.034, 0.078), sph(0.102, 0.026, 0.172, 0.0165), sph(0.122, 0.028, 0.18, 0.0175), sph(0.142, 0.026, 0.172, 0.0165)));
+  const q = kind === "rottie" ? 0.45 : 1, t = [
+    ...fur(base, ringPts(0, 0.385, 0.06, 0.1, 0.1, 8, -1.5, 1.5, 0.02, 4), { len: 0.085 * q, r: 0.026, lift: 0.34, flow, seed: 2 }),
+    ...fur(base, ringPts(0, 0.31, 0.07, 0.1, 0.1, 6, -1.1, 1.1, 0.03, 5), { len: 0.08 * q, r: 0.025, lift: 0.3, flow, seed: 5 }),
+    ...fur(base, [...ringPts(0, 0.33, 0, 0.13, 0.13, 6, 1.8, 4.48, 0.06, 7), ...ringPts(0, 0.19, -0.06, 0.17, 0.2, 8, 1.4, 4.9, 0.08, 8)], { len: 0.062 * q, r: 0.025, lift: 0.18, flow, seed: 9 }),
+  ];
+  B.sdf(sub(0.01, S(0.026, S(0.034, base, legs, hind), ...t), floorCut), { min: [-0.23, -0.02, -0.29], max: [0.23, 0.58, 0.25], h: 0.0064, tris: 4300, paint: C.body });
+  // collar con cascabel
+  B.add(new THREE.TorusGeometry(kind === "rottie" ? 0.094 : 0.102, 0.016, 8, 30), { at: [0, 0.462, 0.052], rot: [PI / 2 + 0.24, 0, 0], s: [1, 1.06, 1.3], c: C.collar, r: 0.5, f: 0.4 });
+  B.add(ball(0.026, 16, 12), { at: [0, 0.415, 0.168], ...GOLD }); B.add(rbox(0.03, 0.005, 0.01, 0.002, 1), { at: [0, 0.407, 0.191], c: "#5a3a10", r: 0.7 }); B.add(new THREE.TorusGeometry(0.026, 0.0028, 5, 20), { at: [0, 0.415, 0.168], rot: [PI / 2, 0, 0], ...GOLD });
+  // cola
+  const tp = kind === "rottie" ? [[0, 0, 0], [0.02, 0.03, -0.06], [0.03, 0.07, -0.1]] : [[0, 0, 0], [0.02, 0.05, -0.07], [0.03, 0.14, -0.1], [0.02, 0.22, -0.07]], cv = curve(tp).getPoints(8).map((v) => v.toArray());
+  T.sdf(S(0.03, chain(cv, kind === "rottie" ? [0.034, 0.032, 0.03, 0.027, 0.025, 0.022, 0.02, 0.018, 0.012] : [0.034, 0.036, 0.038, 0.04, 0.04, 0.038, 0.034, 0.026, 0.012], 0.03), ...(kind === "rottie" ? [] : [tuft(cv[7], [0.1, 1, 0.3], 0.07, 0.02), tuft(cv[5], [0, 0.7, -0.8], 0.065, 0.022), tuft(cv[3], [0, 0.3, -1], 0.06, 0.022)])), { min: [-0.06, -0.06, -0.2], max: [0.1, 0.33, 0.06], h: 0.0062, tris: 700, paint: (x, y, z) => { const n = noise(x * 50, y * 20, z * 50); return kind === "rottie" ? { c: mixc("#1c1817", "#3d3532", n), r: 0.6, f: 0.7 } : { c: mixc(mixc("#8f552c", "#b87843", n), "#fffaf1", brush(y - 0.13, 0.02, x, y, z, 0.8)), r: 0.72, f: 0.9 }; } });
+  // cabeza
+  const at = [0, 0.6, 0.085], H = new Part("head", at), E = new Part("eyes", at);
+  const skull = S(0.045, ell(0, 0.03, -0.005, 0.122, 0.112, 0.115), mirror(ell(0.055, -0.03, 0.045, 0.06, 0.055, 0.06)), S(0.03, ell(0, -0.03, 0.115, 0.05, 0.042, 0.072), mirror(ell(0.021, -0.045, 0.142, 0.03, 0.03, 0.036)), ell(0, -0.075, 0.095, 0.036, 0.022, 0.05)), mirror(ell(0.045, 0.062, 0.08, 0.032, 0.02, 0.024)));
+  const core = sub(0.02, skull, mirror(ell(0.053, 0.022, 0.124, 0.026, 0.026, 0.018))), ch = [];
+  for (const s of [-1, 1]) ch.push(tuft([s * 0.09, -0.045, 0.03], [s * 0.9, -0.8, -0.1], 0.055 * (0.5 + q * 0.5), 0.022), tuft([s * 0.07, -0.07, 0.04], [s * 0.5, -1, 0], 0.045 * (0.5 + q * 0.5), 0.02));
+  if (kind !== "rottie") ch.push(tuft([0.01, 0.13, 0.03], [0.2, 1, 0.5], 0.04, 0.016), tuft([-0.015, 0.13, 0.02], [-0.4, 0.9, 0.4], 0.036, 0.014));
+  H.sdf(S(0.022, core, ...ch), { min: [-0.18, -0.15, -0.14], max: [0.18, 0.2, 0.22], h: 0.0052, tris: 3300, paint: C.head });
+  const earF = squash(chain([[0.088, 0.1, -0.012], [0.135, 0.075, 0.0], [0.158, 0.01, 0.014], [0.156, -0.062, 0.03]], [0.026, 0.044, 0.052, 0.038], 0.03), [0.13, 0, 0], 0.62, 1, 1);
+  H.sdf(mirror(S(0.02, earF, tuft([0.155, -0.075, 0.034], [0.1, -1, 0.2], 0.05, 0.02), tuft([0.158, -0.055, 0.01], [0.1, -1, -0.3], 0.045, 0.018))), { min: [-0.22, -0.16, -0.09], max: [0.22, 0.15, 0.1], h: 0.0058, tris: 1500, paint: (x, y, z) => ({ c: mixc(C.ear[0], C.ear[1], clamp(noise(x * 50, y * 14, z * 50) * 0.8 + y * 1.6)), r: 0.75, f: 0.9 }) });
+  H.sdf(S(0.01, ell(0, -0.008, 0.186, 0.026, 0.018, 0.015), ell(0, -0.02, 0.186, 0.012, 0.014, 0.01)), { min: [-0.035, -0.045, 0.165], max: [0.035, 0.018, 0.21], h: 0.0028, tris: 320, c: C.nose, r: 0.18 });
+  for (const s of [-1, 1]) H.add(ball(0.0052, 8, 6), { at: [s * 0.0115, -0.01, 0.2], c: "#060404", r: 0.6 });
+  const ml = (p, r) => H.add(tube(p.map((v) => snap(core, v, 0.0008)), (u) => r * (0.4 + 0.6 * Math.sin(PI * u)), 14, 5), { c: C.mouth, r: 0.8 });
+  ml([[0, -0.03, 0.19], [0, -0.05, 0.182], [0, -0.06, 0.172]], 0.0034); for (const s of [-1, 1]) ml([[0, -0.06, 0.172], [s * 0.018, -0.071, 0.165], [s * 0.042, -0.07, 0.14], [s * 0.066, -0.05, 0.1]], 0.0036);
+  H.sdf(S(0.008, ell(0.0, -0.088, 0.152, 0.0185, 0.03, 0.009), ell(0, -0.07, 0.15, 0.016, 0.014, 0.014)), { min: [-0.03, -0.13, 0.13], max: [0.03, -0.045, 0.175], h: 0.0032, tris: 220, paint: (x, y) => ({ c: mixc("#f08a94", "#d1586a", smooth(0.004, 0.0, Math.abs(x)) * 0.8), r: 0.35 }) });
+  for (const s of [-1, 1]) eye(E, { at: [s * 0.0525, 0.022, 0.1035], r: 0.0245, ry: 0.0265, rot: [-0.04, s * 0.3, 0], iris: C.iris, iris2: C.iris2, slit: 1, rim: "#17100e", bulge: 0.5 });
+  if (kind === "rottie") for (const s of [-1, 1]) H.add(tube([[s * 0.03, 0.05, 0.112], [s * 0.053, 0.047, 0.112], [s * 0.081, 0.022, 0.09]].map((v) => snap(core, v, 0.0022)), 0.0056, 10, 5), { c: "#2e2522", r: 0.7 }); // párpado de abuelita
+  return { parts: [B, T, H, E], tris: 7600, err: 0.0016, ao: { dist: 0.3, rays: 110 } };
+}
+
+// ================= OSITO =================
+export function teddy() {
+  const P = new Part("body"), F = ["#a5713f", "#c8935a"], L = ["#e6c79c", "#f5dfba"], fuzz = (f) => (x, y, z) => f(x, y, z) - 0.009 * (noise(x * 62, y * 62, z * 62, 4) - 0.35);
+  const body = S(0.03, ell(0, 0.2, 0, 0.155, 0.185, 0.135), ell(0, 0.12, 0.02, 0.16, 0.12, 0.14)), head = S(0.03, ell(0, 0.49, 0.015, 0.155, 0.135, 0.13), mirror(ell(0.055, 0.455, 0.06, 0.07, 0.06, 0.06)));
+  const limbs = S(0.012, mirror(cap(0.135, 0.3, 0.01, 0.2, 0.16, 0.09, 0.058, 0.056)), mirror(cap(0.09, 0.075, 0.06, 0.135, 0.075, 0.2, 0.074, 0.07))), ears = mirror(squash(sph(0.122, 0.605, 0, 0.058), [0, 0, 0], 1, 1, 0.62));
+  P.sdf(fuzz(U(S(0.016, body, head), S(0.02, head, ears), limbs)), { min: [-0.3, -0.02, -0.17], max: [0.3, 0.7, 0.3], h: 0.0078, tris: 6200, paint: (x, y, z, a, b, c) => { const n = noise(x * 40, y * 40, z * 40, 8), belly = smooth(0.105, 0.085, Math.hypot(x, (y - 0.19) * 0.8)) * smooth(0.06, 0.1, z) * smooth(0.36, 0.33, y), ear = smooth(0.036, 0.028, Math.hypot(Math.abs(x) - 0.122, y - 0.605)) * smooth(0.0, 0.02, z), sole = smooth(0.225, 0.24, z) * (y < 0.17 ? 1 : 0); return { c: mixc(mixc(F[0], F[1], n), mixc(L[0], L[1], n), Math.max(belly, ear, sole)), r: 0.95, f: 1 }; } });
+  P.sdf(fuzz(ell(0, 0.448, 0.13, 0.062, 0.05, 0.048)), { min: [-0.09, 0.37, 0.06], max: [0.09, 0.53, 0.2], h: 0.0066, tris: 620, paint: (x, y, z) => ({ c: mixc(L[0], L[1], noise(x * 50, y * 50, z * 50)), r: 0.95, f: 0.9 }) });
+  P.sdf(S(0.008, ell(0, 0.477, 0.17, 0.021, 0.014, 0.011)), { min: [-0.03, 0.455, 0.15], max: [0.03, 0.5, 0.19], h: 0.0028, tris: 180, c: "#3a2018", r: 0.35 });
+  P.add(tube([[0, 0.465, 0.176], [0, 0.44, 0.179], [0, 0.434, 0.178]], 0.0032, 6, 5), { c: "#3a2018" }); for (const s of [-1, 1]) { P.add(tube([[0, 0.435, 0.178], [s * 0.014, 0.424, 0.176], [s * 0.03, 0.43, 0.169]], 0.0032, 8, 5), { c: "#3a2018" }); P.add(drum(0.0185, 0.0185, 0.012, 0.005, 18), { at: [s * 0.062, 0.52, 0.128], rot: [PI / 2 - 0.1, 0, -s * 0.35], c: "#1c1210", r: 0.12 }); P.add(new THREE.CircleGeometry(0.0055, 10), { at: [s * 0.062 - 0.006, 0.527, 0.1372], rot: [-0.1, s * 0.35, 0], c: "#ffffff", e: 0.5 }); P.add(ball(0.02, 12, 8), { at: [s * 0.098, 0.462, 0.105], s: [1, 0.75, 0.4], rot: [0, s * 0.7, 0], c: "#e59a86", r: 0.95, f: 0.8 }); }
+  // almohadillas cosidas, parche y bufanda
+  for (const s of [-1, 1]) { P.add(new THREE.TorusGeometry(0.046, 0.0028, 5, 24), { at: [s * 0.137, 0.075, 0.262], c: "#a87a4c" }); for (const [u, v] of [[-0.022, 0.024], [0, 0.031], [0.022, 0.024]]) P.add(ball(0.0095, 8, 6), { at: [s * 0.137 + u, 0.078 + v, 0.268], s: [1, 1, 0.4], c: "#a87a4c", r: 0.9 }); P.add(ball(0.019, 10, 8), { at: [s * 0.137, 0.065, 0.266], s: [1, 0.85, 0.4], c: "#a87a4c", r: 0.9 }); }
+  const knit = (x, y, z, k) => mixc(((k % 1) + 1) % 1 < 0.5 ? "#c2142e" : "#fff3dc", "#000", 0.08 * (0.5 + 0.5 * Math.sin(y * 420)));
+  P.add(new THREE.TorusGeometry(0.108, 0.034, 10, 40), { at: [0, 0.362, 0.018], rot: [PI / 2 + 0.12, 0, 0], s: [1.08, 1, 1], paint: (x, y, z) => ({ c: knit(x, y, z, Math.atan2(x, z) * 2.6), r: 0.95, f: 0.9 }) });
+  P.add(sheet(12, 6, (u, v) => { const w = (v - 0.5) * 0.074; return [0.062 + u * 0.03 + w, 0.362 - u * 0.2, 0.128 + 0.02 * Math.sin(u * 2.6) + 0.02 * (1 - u)]; }, 0.02), { paint: (x, y, z) => ({ c: knit(x, y, z, y * 19), r: 0.95, f: 0.9 }) }); for (let i = 0; i < 6; i++) P.add(tube([[0.06 + i * 0.0125, 0.165, 0.14], [0.06 + i * 0.013, 0.138, 0.143]], 0.0045, 3, 5), { c: i % 2 ? "#c2142e" : "#fff3dc", r: 0.95 });
+  return { parts: [P], tris: 6000, err: 0.0018, ao: { dist: 0.25, rays: 90 } };
+}
+
+// ================= CASCANUECES =================
+export function nutcracker() {
+  const P = new Part("body"), R = { c: "#b81530", r: 0.32, f: 0.15 }, K = { c: "#1b1b24", r: 0.25 }, W = { c: "#f7efdf", r: 0.4 }, skin = { c: "#f0bf98", r: 0.45 };
+  P.add(rbox(0.36, 0.06, 0.28, 0.014), { at: [0, 0.03, 0], c: "#1c6b45", r: 0.4 }); P.add(rbox(0.38, 0.02, 0.3, 0.008), { at: [0, 0.062, 0], ...GOLD });
+  for (const s of [-1, 1]) { P.add(lathe([[0, 0], [0.044, 0], [0.046, 0.02], [0.04, 0.05], [0.043, 0.15], [0.052, 0.17], [0.052, 0.185], [0, 0.185]], 20), { at: [s * 0.062, 0.072, 0], ...K }); P.add(ball(0.044, 16, 12), { at: [s * 0.062, 0.094, 0.035], s: [1, 0.62, 1.35], ...K }); P.add(new THREE.TorusGeometry(0.05, 0.006, 6, 20), { at: [s * 0.062, 0.25, 0], rot: [PI / 2, 0, 0], ...GOLD }); P.add(drum(0.05, 0.046, 0.16, 0.01, 18), { at: [s * 0.062, 0.33, 0], ...W }); P.add(rbox(0.006, 0.15, 0.012, 0.002, 1), { at: [s * 0.111, 0.33, 0], ...GOLD }); }
+  P.add(lathe([[0, 0], [0.155, 0], [0.16, 0.01], [0.135, 0.09], [0.118, 0.13], [0.128, 0.22], [0.15, 0.3], [0.145, 0.33], [0.06, 0.355], [0, 0.355]], 30), { at: [0, 0.38, 0], s: [1, 1, 0.82], ...R });
+  P.add(new THREE.TorusGeometry(0.158, 0.007, 6, 36), { at: [0, 0.386, 0], rot: [PI / 2, 0, 0], s: [1, 0.82, 1], ...GOLD }); P.add(drum(0.126, 0.126, 0.034, 0.008, 30), { at: [0, 0.515, 0], s: [1, 1, 0.84], ...K }); P.add(rbox(0.05, 0.044, 0.012, 0.006), { at: [0, 0.515, 0.107], ...GOLD });
+  P.add(rbox(0.085, 0.16, 0.012, 0.006), { at: [0, 0.625, 0.112], rot: [-0.09, 0, 0], ...W }); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { P.add(ball(0.0095, 10, 8), { at: [s * 0.033, 0.575 + i * 0.046, 0.116 + i * 0.004], ...GOLD }); } for (let i = 0; i < 3; i++) P.add(tube([[-0.033, 0.575 + i * 0.046, 0.121 + i * 0.004], [0, 0.569 + i * 0.046, 0.125 + i * 0.004], [0.033, 0.575 + i * 0.046, 0.121 + i * 0.004]], 0.0034, 6, 5), GOLD);
+  for (const s of [-1, 1]) {
+    P.add(ball(0.055, 18, 12), { at: [s * 0.158, 0.69, 0], s: [1, 0.62, 1], ...GOLD }); for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; P.add(tube([[Math.cos(a) * 0.048, 0, Math.sin(a) * 0.048], [Math.cos(a) * 0.052, -0.035, Math.sin(a) * 0.052]], 0.0065, 2, 5), { at: [s * 0.158, 0.69, 0], ...GOLD }); }
+    P.add(tube([[s * 0.165, 0.68, 0], [s * 0.19, 0.58, 0.005], [s * 0.18, 0.49, 0.03]], (t) => 0.036 - t * 0.006, 12, 12), R); P.add(new THREE.TorusGeometry(0.032, 0.008, 6, 18), { at: [s * 0.18, 0.488, 0.031], rot: [PI / 2 - 0.3, 0, 0], ...GOLD }); P.add(ball(0.03, 14, 10), { at: [s * 0.18, 0.462, 0.038], ...W });
+  }
+  // bastón y cabeza
+  P.add(tube([[-0.185, 0.07, 0.085], [-0.182, 0.75, 0.05]], 0.0085, 4, 8), { paint: (x, y) => ({ c: ((y * 14 + x * 8) % 1 + 1) % 1 < 0.5 ? "#c2142e" : "#fff6e4", r: 0.25 }) }); P.add(ball(0.024, 14, 10), { at: [-0.182, 0.765, 0.05], ...GOLD });
+  P.add(drum(0.1, 0.098, 0.21, 0.02, 28), { at: [0, 0.85, 0], ...skin }); P.add(rbox(0.105, 0.055, 0.04, 0.012), { at: [0, 0.768, 0.082], ...skin });
+  const beard = S(0.016, ...Array.from({ length: 9 }, (_, i) => { const a = -1.15 + (i / 8) * 2.3; return tuft([Math.sin(a) * 0.09, 0.765, Math.cos(a) * 0.085], [Math.sin(a) * 0.35, -1, Math.cos(a) * 0.3], 0.1 - Math.abs(a) * 0.03, 0.024); }), ...Array.from({ length: 7 }, (_, i) => { const a = -0.95 + (i / 6) * 1.9; return tuft([Math.sin(a) * 0.094, 0.79, Math.cos(a) * 0.09], [Math.sin(a) * 0.4, -1, Math.cos(a) * 0.4], 0.07, 0.02); }));
+  P.sdf(beard, { min: [-0.15, 0.61, 0.0], max: [0.15, 0.83, 0.17], h: 0.0062, tris: 1500, paint: (x, y, z) => ({ c: mixc("#fffdf8", "#d8cfc2", noise(x * 60, y * 14, z * 60)), r: 0.9, f: 0.8 }) });
+  P.add(rbox(0.07, 0.03, 0.016, 0.005), { at: [0, 0.79, 0.103], c: "#fffdf6", r: 0.2 }); for (let i = -2; i <= 2; i++) P.add(rbox(0.0024, 0.028, 0.004, 0.001, 1), { at: [i * 0.012, 0.79, 0.111], c: "#4a2a20" });
+  for (const s of [-1, 1]) { P.add(tube([[0, 0.822, 0.107], [s * 0.035, 0.812, 0.108], [s * 0.066, 0.822, 0.09], [s * 0.084, 0.845, 0.076]], (t) => 0.0125 * (1 - t * 0.7), 14, 8), { c: "#fffdf8", r: 0.85, f: 0.7 }); eye(P, { at: [s * 0.036, 0.868, 0.0935], r: 0.0165, ry: 0.0185, rot: [0, s * 0.36, 0], iris: "#2b5f9e", iris2: "#7fc0ee", white: "#fffdf8", pupil: "#0b0b12", bulge: 0.35 }); P.add(tube([[s * 0.016, 0.892, 0.1], [s * 0.038, 0.901, 0.095], [s * 0.06, 0.89, 0.08]], (t) => 0.0068 * (0.5 + 0.5 * Math.sin(PI * t)), 10, 6), { c: "#e8dfd2", r: 0.9 }); P.add(ball(0.015, 12, 8), { at: [s * 0.062, 0.832, 0.082], s: [1, 0.8, 0.35], rot: [0, s * 0.65, 0], c: "#e5806f", r: 0.6 }); P.add(tube([[s * 0.1, 0.9, 0.02], [s * 0.106, 0.83, 0.02], [s * 0.098, 0.77, 0.03]], 0.017, 8, 8), { c: "#f1e9dc", r: 0.9, f: 0.7 }); }
+  P.add(ball(0.0155, 14, 10), { at: [0, 0.845, 0.108], c: "#e9a27c", r: 0.4 });
+  // gorro alto con plumero
+  P.add(lathe([[0, 0], [0.112, 0], [0.116, 0.012], [0.11, 0.05], [0.118, 0.16], [0.128, 0.215], [0.12, 0.228], [0, 0.232]], 30), { at: [0, 0.945, 0], ...K }); for (const [y, r] of [[0.957, 0.116], [1.158, 0.127]]) P.add(new THREE.TorusGeometry(r, 0.0085, 7, 36), { at: [0, y, 0], rot: [PI / 2, 0, 0], ...GOLD }); P.add(extrude(shape((s) => { s.moveTo(-0.1, 0); s.quadraticCurveTo(0, -0.05, 0.1, 0); s.quadraticCurveTo(0, 0.02, -0.1, 0); }), 0.055, 0.004, 2, 12), { at: [0, 0.955, 0.075], rot: [0.12, 0, 0], ...K });
+  P.add(new THREE.OctahedronGeometry(0.034, 0), { at: [0, 1.06, 0.118], s: [1, 1.2, 0.4], ...GOLD }); P.add(ball(0.013, 12, 8), { at: [0, 1.06, 0.134], c: "#d3142f", r: 0.1 }); P.sdf(S(0.02, ...Array.from({ length: 7 }, (_, i) => tuft([0, 1.16 + i * 0.012, 0.115], [Math.sin(i * 2.4) * 0.5, 1, Math.cos(i * 2.4) * 0.4 + 0.1], 0.1 - i * 0.004, 0.022))), { min: [-0.09, 1.13, 0.04], max: [0.09, 1.34, 0.21], h: 0.0066, tris: 520, paint: (x, y, z) => ({ c: mixc("#c2142e", "#ff5a62", noise(x * 50, y * 20, z * 50)), r: 0.9, f: 0.9 }) });
+  return { parts: [P], tris: 6000, err: 0.0018, ao: { dist: 0.25, rays: 90 } };
+}
+
+// ================= CABALLITO BALANCÍN =================
+function rockingHorse() {
+  const P = new Part("body"), wd = (x, y, z) => mixc("#fbeed6", "#e7cfa6", 0.5 + 0.5 * Math.sin((z * 5 + noise(x * 5, y * 14, z * 5) * 3) * 5));
+  const f = S(0.05, ell(0, 0.6, -0.02, 0.125, 0.135, 0.24), ell(0, 0.62, 0.18, 0.105, 0.125, 0.12), ell(0, 0.62, -0.2, 0.115, 0.13, 0.12), cap(0, 0.68, 0.23, 0, 0.93, 0.34, 0.09, 0.066), S(0.03, ell(0, 0.98, 0.375, 0.062, 0.07, 0.085), cap(0, 0.965, 0.41, 0, 0.895, 0.51, 0.052, 0.042), ell(0, 0.885, 0.525, 0.042, 0.038, 0.036)));
+  const legs = S(0.03, mirror(S(0.02, cap(0.075, 0.55, 0.2, 0.105, 0.35, 0.3, 0.052, 0.034), cap(0.105, 0.35, 0.3, 0.115, 0.17, 0.33, 0.034, 0.028))), mirror(S(0.02, cap(0.08, 0.55, -0.2, 0.108, 0.36, -0.28, 0.06, 0.036), cap(0.108, 0.36, -0.28, 0.115, 0.17, -0.34, 0.036, 0.028)))), ears = mirror(squash(cap(0.032, 1.03, 0.35, 0.045, 1.1, 0.345, 0.022, 0.006), [0, 0, 0.35], 1, 1, 0.6));
+  P.sdf(S(0.03, f, legs, ears), { min: [-0.2, 0.12, -0.44], max: [0.2, 1.13, 0.6], h: 0.0125, tris: 5200, paint: (x, y, z) => ({ c: y < 0.22 ? "#3a2418" : mixc(wd(x, y, z), "#e9a58c", smooth(0.03, 0.015, Math.hypot(Math.abs(x) - 0.052, y - 0.93, z - 0.42)) * 0.5), r: 0.36, f: 0.3 }) });
+  const hair = (pts, dir, L, r) => pts.map((p, i) => tuft(p, dir(i), L * (0.9 + 0.2 * Math.sin(i * 2.3)), r)), mane = S(0.022, ...hair(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [0, 1.05 - t * 0.33, 0.315 - t * 0.13]; }), (i) => [0.75 * (i % 2 ? 1 : 0.7), -0.7, -0.35], 0.15, 0.034), ...hair(Array.from({ length: 8 }, (_, i) => { const t = i / 7; return [0, 1.05 - t * 0.31, 0.31 - t * 0.12]; }), (i) => [-0.6, -0.75, -0.5], 0.13, 0.032), tuft([0, 1.05, 0.36], [0.15, -0.5, 1], 0.1, 0.03), tuft([0.01, 1.055, 0.35], [-0.25, -0.35, 1], 0.09, 0.026));
+  P.sdf(mane, { min: [-0.2, 0.55, 0.0], max: [0.24, 1.14, 0.52], h: 0.0115, tris: 2300, paint: (x, y, z) => ({ c: mixc("#7a2b1c", "#c2542e", noise(x * 30, y * 12, z * 30)), r: 0.7, f: 0.7 }) });
+  P.sdf(S(0.03, ...Array.from({ length: 7 }, (_, i) => tuft([0, 0.68 - i * 0.008, -0.32], [Math.sin(i * 1.9) * 0.28, -0.55 - (i % 3) * 0.2, -1 + i * 0.05], 0.36 - (i % 3) * 0.04, 0.04, [0, -0.12, 0.03]))), { min: [-0.2, 0.22, -0.75], max: [0.2, 0.78, -0.24], h: 0.0125, tris: 1300, paint: (x, y, z) => ({ c: mixc("#7a2b1c", "#c2542e", noise(x * 30, y * 12, z * 30)), r: 0.7, f: 0.7 }) });
+  // silla, manta, bridas
+  P.add(sheet(20, 12, (u, v) => { const a = (u - 0.5) * 3.5, R = 0.15; return [Math.sin(a) * R * 0.98, 0.6 + Math.cos(a) * R * 1.06, -0.14 + v * 0.26]; }, 0.012), { paint: (x, y, z) => ({ c: Math.abs(z + 0.01) > 0.112 || y < 0.592 ? "#e6b04a" : "#1c6b45", r: 0.85, f: 0.6 }) });
+  P.sdf(S(0.03, ell(0, 0.755, -0.02, 0.085, 0.026, 0.115), ell(0, 0.79, -0.115, 0.07, 0.035, 0.024), cap(0, 0.77, 0.07, 0, 0.82, 0.085, 0.022, 0.018)), { min: [-0.12, 0.7, -0.17], max: [0.12, 0.86, 0.13], h: 0.0085, tris: 700, c: "#b81530", r: 0.35, f: 0.3 });
+  const strap = (pts, r = 0.0085) => P.add(tube(pts, r, 24, 6), { c: "#b81530", r: 0.45 }); strap([[0.058, 0.925, 0.45], [0.05, 0.97, 0.45], [0, 0.995, 0.458], [-0.05, 0.97, 0.45], [-0.058, 0.925, 0.45], [-0.04, 0.89, 0.45], [0, 0.872, 0.452], [0.04, 0.89, 0.45], [0.058, 0.925, 0.45]]); for (const s of [-1, 1]) { strap([[s * 0.058, 0.93, 0.45], [s * 0.066, 0.98, 0.39], [s * 0.05, 1.035, 0.345]]); strap([[s * 0.06, 0.925, 0.45], [s * 0.1, 0.84, 0.3], [s * 0.07, 0.82, 0.12], [0, 0.835, 0.08]], 0.0065); P.add(ball(0.016, 12, 8), { at: [s * 0.062, 0.927, 0.45], ...GOLD }); eye(P, { at: [s * 0.0565, 0.992, 0.41], r: 0.017, ry: 0.021, rot: [0, s * 1.12, 0], iris: "#3a2010", iris2: "#8a5426", bulge: 0.4 }); P.add(ball(0.0065, 8, 6), { at: [s * 0.022, 0.892, 0.556], c: "#5a3a2a" }); }
+  for (const s of [-1, 1]) P.add(extrude(shape((q) => { for (let k = 0; k < 10; k++) { const a = (k / 10) * PI * 2, r = k % 2 ? 0.018 : 0.043; q[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); } }), 0.006, 0.003, 1), { at: [s * 0.152, 0.655, -0.01], rot: [0, s * PI / 2, 0], ...GOLD });
+  // balancines y peldaños
+  for (const s of [-1, 1]) { const pts = Array.from({ length: 15 }, (_, i) => { const a = -0.62 + (i / 14) * 1.24; return [s * 0.15, 1.13 - Math.cos(a) * 1.1, Math.sin(a) * 1.1]; }), c = curve(pts); P.add(sheet(40, 1, (u, v) => { const q = c.getPoint(u); return [q.x, q.y + v * 0.062, q.z]; }, 0.042), { c: "#b81530", r: 0.3, f: 0.2 }); for (const [t, L] of [[0, 1], [1, -1]]) { const q = c.getPoint(t); P.add(new THREE.TorusGeometry(0.042, 0.02, 8, 20, 4.4), { at: [q.x, q.y + 0.066, q.z + L * 0.008], rot: [0, PI / 2, 0], c: "#b81530", r: 0.3 }); } for (let i = 1; i < 12; i += 2) { const q = c.getPoint(i / 12); P.add(ball(0.012, 8, 6), { at: [q.x + s * 0.02, q.y + 0.032, q.z], s: [0.5, 1, 1], ...GOLD }); } }
+  for (const z of [-0.48, -0.34, 0.33, 0.48]) P.add(tube([[-0.15, 1.165 - Math.sqrt(1.21 - z * z), z], [0.15, 1.165 - Math.sqrt(1.21 - z * z), z]], 0.018, 3, 10), { c: "#1c6b45", r: 0.35 }); P.add(bowGeometry("#d8a53a", false, 1.1, true), { at: [0.09, 0.74, 0.29], rot: [0, 1.0, 0], s: 0.075 });
+  return { parts: [P], tris: 7000, err: 0.0025, ao: { dist: 0.3, rays: 90 } };
+}
+
+// ================= TREN =================
+const wheel = (P, x, y, z, R, c = "#c2142e") => { const m = M(x, y, z, 0, 0, PI / 2); P.add(drum(R, R, 0.022, 0.006, 20), { matrix: m, c: "#23222a", r: 0.35, m: 0.4 }); P.add(drum(R * 0.78, R * 0.78, 0.026, 0.005, 18), { matrix: m, c, r: 0.35 }); P.add(drum(R * 0.24, R * 0.24, 0.034, 0.005, 12), { matrix: m, ...GOLD }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; P.add(ball(R * 0.1, 6, 5), { at: [Math.cos(a) * R * 0.52, 0, Math.sin(a) * R * 0.52], s: [1, 1.5, 1], matrix: m, ...GOLD }); } };
+function locomotive() {
+  const P = new Part("body"), R = { c: "#b81530", r: 0.25, f: 0.15 }, G = { c: "#1c6b45", r: 0.28, f: 0.15 }, K = { c: "#24232b", r: 0.28, m: 0.35 };
+  P.add(rbox(0.19, 0.035, 0.46, 0.01), { at: [0, 0.112, 0], ...K }); P.add(drum(0.078, 0.078, 0.27, 0.014, 28), { at: [0, 0.205, 0.075], rot: [PI / 2, 0, 0], ...G }); for (const z of [-0.03, 0.065, 0.16]) P.add(new THREE.TorusGeometry(0.0785, 0.0055, 6, 30), { at: [0, 0.205, z], ...GOLD });
+  P.add(drum(0.07, 0.07, 0.03, 0.012, 26), { at: [0, 0.205, 0.215], rot: [PI / 2, 0, 0], ...K }); P.add(new THREE.TorusGeometry(0.052, 0.005, 6, 24), { at: [0, 0.205, 0.232], ...GOLD }); P.add(drum(0.022, 0.026, 0.024, 0.005, 16), { at: [0, 0.205, 0.236], rot: [PI / 2, 0, 0], ...GOLD }); P.add(ball(0.0215, 14, 10), { at: [0, 0.205, 0.243], s: [1, 1, 0.5], c: "#fff0b8", e: 0.9 });
+  P.add(lathe([[0, 0], [0.022, 0], [0.022, 0.05], [0.028, 0.06], [0.042, 0.095], [0.044, 0.105], [0.034, 0.108], [0, 0.1]], 20), { at: [0, 0.272, 0.15], ...K }); P.add(new THREE.TorusGeometry(0.043, 0.005, 6, 22), { at: [0, 0.374, 0.15], rot: [PI / 2, 0, 0], ...GOLD }); P.add(lathe([[0, 0], [0.028, 0], [0.03, 0.012], [0.026, 0.03], [0.012, 0.045], [0, 0.048]], 18), { at: [0, 0.276, 0.065], ...GOLD }); P.add(lathe([[0, 0.045], [0.01, 0.043], [0.02, 0.02], [0.026, 0.004], [0.022, 0], [0, 0.004]], 16), { at: [0, 0.285, 0.0], ...GOLD });
+  P.add(rbox(0.19, 0.145, 0.15, 0.01), { at: [0, 0.2, -0.135], ...R }); for (const x of [-0.083, 0.083]) for (const z of [-0.2, -0.07]) P.add(rbox(0.018, 0.12, 0.018, 0.005), { at: [x, 0.325, z], ...R }); P.add(rbox(0.23, 0.02, 0.2, 0.01), { at: [0, 0.392, -0.135], ...G }); P.add(rbox(0.19, 0.022, 0.16, 0.011), { at: [0, 0.408, -0.135], c: "#fbfdff", r: 0.9, f: 0.7 }); for (const s of [-1, 1]) P.add(rbox(0.004, 0.08, 0.1, 0.002, 1), { at: [s * 0.0965, 0.2, -0.135], ...GOLD });
+  P.add(extrude(shape((s) => { s.moveTo(-0.09, 0); s.lineTo(0.09, 0); s.lineTo(0.03, 0.055); s.lineTo(-0.03, 0.055); s.closePath(); }), 0.03, 0.004, 1), { at: [0, 0.055, 0.235], rot: [-0.35, 0, 0], ...R });
+  for (const s of [-1, 1]) { for (const z of [-0.005, 0.12]) wheel(P, s * 0.1, 0.075, z, 0.048); wheel(P, s * 0.1, 0.085, -0.14, 0.06); P.add(rbox(0.008, 0.012, 0.29, 0.003), { at: [s * 0.119, 0.077, -0.005], ...GOLD }); }
+  P.add(new THREE.TorusGeometry(0.05, 0.016, 8, 22), { at: [0, 0.205, 0.262], c: "#2a7a49", r: 0.8, f: 0.4 }); for (let i = 0; i < 7; i++) P.add(ball(0.0085, 8, 6), { at: [Math.cos(i * 0.9) * 0.05, 0.205 + Math.sin(i * 0.9) * 0.05, 0.277], c: i % 2 ? "#e0b13f" : "#d3142f", r: 0.2 }); P.add(bowGeometry("#c8102e", false, 1, true), { at: [0, 0.153, 0.28], s: 0.034 });
+  return { parts: [P], tris: 4200, err: 0.0015, ao: { dist: 0.12, rays: 80 } };
+}
+function wagon(c1, cargo) {
+  const P = new Part("body"), B = { c: c1, r: 0.28, f: 0.15 };
+  P.add(rbox(0.17, 0.024, 0.37, 0.008), { at: [0, 0.095, 0], c: "#24232b", r: 0.3, m: 0.3 }); for (const s of [-1, 1]) { P.add(rbox(0.016, 0.1, 0.36, 0.007), { at: [s * 0.094, 0.158, 0], ...B }); P.add(rbox(0.19, 0.1, 0.016, 0.007), { at: [0, 0.158, s * 0.176], ...B }); P.add(rbox(0.024, 0.014, 0.385, 0.005), { at: [s * 0.094, 0.212, 0], ...GOLD }); P.add(rbox(0.21, 0.014, 0.024, 0.005), { at: [0, 0.212, s * 0.176], ...GOLD }); for (const z of [-0.115, 0.115]) wheel(P, s * 0.1, 0.05, z, 0.05, "#e0b13f"); for (const z of [-0.1, 0, 0.1]) P.add(extrude(shape((q) => { for (let k = 0; k < 10; k++) { const a = (k / 10) * PI * 2, r = k % 2 ? 0.011 : 0.024; q[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); } }), 0.003, 0.001, 1), { at: [s * 0.102, 0.158, z], rot: [0, s * PI / 2, 0], ...GOLD }); }
+  P.add(rbox(0.17, 0.01, 0.34, 0.003, 1), { at: [0, 0.115, 0], c: "#6b4226", r: 0.9 }); P.add(tube([[0, 0.095, 0.18], [0, 0.09, 0.225]], 0.009, 2, 6), GOLD); cargo(P);
+  return { parts: [P], tris: 3400, err: 0.0015, ao: { dist: 0.14, rays: 80 } };
+}
+const giftBox = (P, x, y, z, w, h, d, c, r, ry = 0) => { const m = M(x, y, z, 0, ry, 0); P.add(rbox(w, h, d, 0.006), { at: [0, h / 2, 0], c, r: 0.35, matrix: m }); P.add(rbox(w + 0.004, h + 0.003, 0.022, 0.003, 1), { at: [0, h / 2, 0], c: r, r: 0.4, matrix: m }); P.add(rbox(0.022, h + 0.003, d + 0.004, 0.003, 1), { at: [0, h / 2, 0], c: r, r: 0.4, matrix: m }); P.add(bowGeometry(r, true, 0.7, false), { at: [0, h + 0.012, 0], rot: [-1.1, 0, 0], s: 0.042, matrix: m }); };
+const cargoGifts = (P) => { giftBox(P, -0.035, 0.12, 0.09, 0.1, 0.14, 0.1, "#c2142e", "#e6b84a", 0.2); giftBox(P, 0.03, 0.12, -0.03, 0.11, 0.11, 0.1, "#fff3dc", "#1c6b45", -0.15); giftBox(P, -0.02, 0.12, -0.13, 0.12, 0.16, 0.07, "#6b2fa0", "#f6e3bd", 0.1); };
+const cargoSweets = (P) => { const r = rng(3); for (let i = 0; i < 9; i++) { const x = (r() - 0.5) * 0.12, z = -0.14 + i * 0.034, h = 0.17 + r() * 0.05, a = r() * 6; P.add(tube([[0, 0, 0], [0, h * 0.7, 0], [0.012, h, 0], [0.036, h + 0.004, 0], [0.044, h - 0.024, 0]], 0.0095, 24, 7), { at: [x, 0.12, z], rot: [(r() - 0.5) * 0.35, a, (r() - 0.5) * 0.35], paint: (u, y, w) => ({ c: (((y * 32 + u * 12) % 1) + 1) % 1 < 0.5 ? "#d3142f" : "#fffaf2", r: 0.2 }) }); } for (let i = 0; i < 22; i++) P.add(ball(0.018, 10, 8), { at: [(r() - 0.5) * 0.14, 0.205 + r() * 0.012, (r() - 0.5) * 0.3], c: ["#ff8ade", "#ffd35a", "#7fd6ff", "#8be08a", "#ff6a5a"][i % 5], r: 0.15 }); };
+const cargoTree = (P) => { for (let j = 0; j < 7; j++) for (let i = 0; i < 11 - j; i++) { const a = (i / (11 - j)) * PI * 2 + j * 0.7, L = 0.115 - j * 0.0135; twig(P, { matrix: M(0, 0.2 + j * 0.032, 0, 0, -a + PI / 2, 0).multiply(M(0, 0, 0, 0.42)).scale(new THREE.Vector3(L * 1.1, L, L)), tint: 1 + j * 0.05 }); } for (let i = 0; i < 16; i++) { const a = i * 2.4, h = i / 16; P.add(ball(0.0105, 8, 6), { at: [Math.cos(a) * (0.108 - h * 0.09), 0.2 + h * 0.23, Math.sin(a) * (0.108 - h * 0.09)], c: bulbC[i % 5], r: 0.15, e: 0.35 }); } P.add(new THREE.OctahedronGeometry(0.026, 0), { at: [0, 0.455, 0], ...GOLD, e: 0.4 }); P.add(drum(0.05, 0.042, 0.09, 0.008, 16), { at: [0, 0.165, 0], c: "#8a5230", r: 0.7 }); giftBox(P, 0.02, 0.12, 0.13, 0.08, 0.07, 0.06, "#e0b13f", "#c2142e", 0.3); giftBox(P, -0.02, 0.12, -0.13, 0.09, 0.08, 0.06, "#c2142e", "#fff3dc", -0.2); };
+
+export const models = {
+  perrita: () => dogSit("blanca"),
+  rottweiler: () => dogSit("rottie"),
+  caballito: rockingHorse,
+  "tren-loco": locomotive,
+  "tren-regalos": () => wagon("#1c6b45", cargoGifts),
+  "tren-dulces": () => wagon("#e0b13f", cargoSweets),
+  "tren-arbol": () => wagon("#2f4f8f", cargoTree),
+};

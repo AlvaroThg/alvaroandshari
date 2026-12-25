@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import Ambient3D from "./Ambient3D";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
@@ -9,7 +9,8 @@ import ChristmasTree from "./ChristmasTree";
 import GiftMesh from "./Gift";
 import { glowTexture } from "./textures";
 import { GIFTS, type GiftSpec } from "@/lib/gifts";
-import type { TreeConfig } from "@/lib/tree";
+import { Reflections, setRim } from "./look";
+import { LIGHTS, type Ambient, type TreeConfig } from "@/lib/tree";
 import type { DayView } from "@/lib/calendar";
 
 // Distancia a la cámara del regalo elegido. Casi fija, así cada regalo se ve más grande
@@ -18,6 +19,14 @@ const focusDist = (s: GiftSpec) => 2.5 + Math.max(s.w, s.h, s.d) * 1.1;
 const FOCUS_DIST = 2.5;
 // altura a la que mira la cámara (más alta = árbol más abajo en pantalla, deja sitio a la cabecera)
 const TARGET_Y = 2.05;
+
+// reflejos y luz de contorno según el ambiente
+const AIR: Record<Ambient, { env: "calido" | "claro" | "noche"; power: number; rim: [string, number] }> = {
+  salon: { env: "calido", power: 0.45, rim: ["#ffd2a0", 0.5] },
+  estudio: { env: "claro", power: 0.5, rim: ["#ffffff", 0.35] },
+  bosque: { env: "claro", power: 0.5, rim: ["#e6f2ff", 0.45] },
+  ciudad: { env: "noche", power: 0.6, rim: ["#ffd9a0", 0.6] },
+};
 
 const tmpV = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -29,6 +38,7 @@ function GiftNode({
   focused,
   anyFocused,
   ink,
+  floor,
   onPick,
 }: {
   spec: GiftSpec;
@@ -36,12 +46,13 @@ function GiftNode({
   focused: boolean;
   anyFocused: boolean;
   ink: boolean;
+  floor: number;
   onPick: (day: number) => void;
 }) {
   const ref = useRef<THREE.Group>(null);
   const spin = useRef(0);
   const hover = useRef(false);
-  const home = useMemo(() => new THREE.Vector3(spec.x, 0, spec.z), [spec.x, spec.z]);
+  const home = useMemo(() => new THREE.Vector3(spec.x, floor, spec.z), [spec.x, spec.z, floor]);
   const homeQ = useMemo(() => new THREE.Quaternion().setFromAxisAngle(up, spec.rot), [spec.rot]);
   const { camera } = useThree();
 
@@ -197,6 +208,13 @@ function Controls({ enabled }: { enabled: boolean }) {
   );
 }
 
+// Si el teléfono no llega, baja un poco la nitidez en vez de ir a tirones (espera a que termine de cargar).
+function Smooth({ onSlow }: { onSlow: () => void }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), 5000); return () => clearTimeout(t); }, []);
+  return on ? <PerformanceMonitor bounds={() => [38, 200]} onDecline={onSlow} /> : null;
+}
+
 export default function GiftScene({
   tree,
   days,
@@ -218,15 +236,20 @@ export default function GiftScene({
     () => days.filter((d) => d.openedAt && d.photo).map((d) => `/api/days/${d.day}/photo?size=thumb&v=${d.photo!.v}`),
     [days],
   );
+  const air = AIR[tree.ambient], floor = tree.ambient === "salon" ? 0.022 : 0; // grosor de la alfombra
+  setRim(...air.rim);
+  const [sharp, setSharp] = useState(2);
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, sharp]}
       camera={{ position: [0, 6.2, 8.2], fov: 40 }}
-      gl={{ antialias: true, toneMapping: THREE.NoToneMapping }}
+      gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
       onPointerMissed={() => focused !== null && onClear()}
     >
-      <Ambient3D kind={tree.ambient} ink={ink} />
-      <group onClick={(e) => e.stopPropagation()}>
+      <Smooth onSlow={() => setSharp((v) => (v > 1.5 ? 1.5 : v > 1.25 ? 1.25 : 1))} />
+      <Reflections kind={air.env} intensity={air.power} />
+      <Ambient3D kind={tree.ambient} ink={ink} lights={LIGHTS[tree.lights].colors} />
+      <group position={[0, floor, 0]} onClick={(e) => e.stopPropagation()}>
         <ChristmasTree config={tree} photos={photos} ink={ink} onPhoto={onPhoto} />
       </group>
       {GIFTS.map((g) => (
@@ -237,6 +260,7 @@ export default function GiftScene({
           focused={focused === g.day}
           anyFocused={focused !== null}
           ink={ink}
+          floor={floor}
           onPick={onPick}
         />
       ))}
