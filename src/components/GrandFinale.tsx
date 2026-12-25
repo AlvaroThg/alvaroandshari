@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import type { FinaleAudio } from "@/lib/finaleAudio";
+import { FinaleLandscape, landTop, useLand } from "./FinaleLandscape";
 import { createFinaleEngine, type Cue, type FinaleEngine } from "@/lib/fireworks";
 
 // Gran final del día 25 a pantalla completa. Este componente pone lo que es HTML (textos, espiral de fotos,
@@ -31,7 +32,10 @@ export function GrandFinale({ photos, days, title, subtitle, audio, onClose }: {
   const engine = useRef<FinaleEngine | null>(null);
   const falling = useRef(false);
   const [cue, setCue] = useState<Cue | null>(null);
-  const [muted, setMuted] = useState(false);
+  const lit = useRef<SVGSVGElement>(null);
+  const land = useLand();
+  const [noFx, setNoFx] = useState(false);
+  const [noMusic, setNoMusic] = useState(false);
   const [tapped, setTapped] = useState(false);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
   const hasSpiral = photos.length >= 3 && !reduced;
@@ -59,13 +63,13 @@ export function GrandFinale({ photos, days, title, subtitle, audio, onClose }: {
   }, [n, audio]);
 
   useEffect(() => {
-    if (!bg.current || !fx.current || !shaker.current || !flash.current) return;
+    if (!bg.current || !fx.current || !shaker.current || !flash.current || !lit.current) return;
     let e: FinaleEngine | null = null, gone = false;
     const font = getComputedStyle(document.documentElement).getPropertyValue("--font-script").trim() || "cursive";
     const start = () => {
       if (gone) return;
       e = engine.current = createFinaleEngine({
-        bg: bg.current!, fx: fx.current!, shaker: shaker.current!, flash: flash.current!,
+        bg: bg.current!, fx: fx.current!, shaker: shaker.current!, flash: flash.current!, lit: lit.current!,
         audio, scriptFont: font, hasSpiral, reduced, spiralSeconds: SPIRAL,
         onCue: setCue,
         onSpiral: moveSpiral,
@@ -99,9 +103,15 @@ export function GrandFinale({ photos, days, title, subtitle, audio, onClose }: {
     engine.current?.tap(ev.clientX, ev.clientY);
     if (cue === "end") setTapped(true);
   }
-  function toggleSound() {
-    audio?.setMuted(!muted);
-    setMuted(!muted);
+  function toggleFx() {
+    audio?.resume();
+    audio?.setFxMuted(!noFx);
+    setNoFx(!noFx);
+  }
+  function toggleMusic() {
+    audio?.resume();
+    audio?.setMusicMuted(!noMusic);
+    setNoMusic(!noMusic);
   }
 
   const count = cue === "count3" ? 3 : cue === "count2" ? 2 : cue === "count1" ? 1 : 0;
@@ -112,8 +122,7 @@ export function GrandFinale({ photos, days, title, subtitle, audio, onClose }: {
       <div className="gf-shake" ref={shaker}>
         <canvas ref={bg} className="gf-cv" aria-hidden="true" />
         <canvas ref={fx} className="gf-cv" aria-hidden="true" />
-        <Hills />
-        <Hills second />
+        <FinaleLandscape land={land} lit={lit} still={reduced} />
       </div>
 
       {hasSpiral && (cue === "spiral" || cue === "intro2") && (
@@ -159,12 +168,13 @@ export function GrandFinale({ photos, days, title, subtitle, audio, onClose }: {
         </div>
       )}
       {cue === "end" && !tapped && (
-        <motion.p className="gf-hint" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.55, 1] }} transition={{ delay: 3, duration: 2.4 }}>Toca el cielo y lanza tus propios fuegos</motion.p>
+        <motion.p className="gf-hint" style={{ bottom: landTop(land) + 16 }} initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.55, 1] }} transition={{ delay: 3, duration: 2.4 }}>Toca el cielo y lanza tus propios fuegos</motion.p>
       )}
 
       <div className="gf-bar">
-        {audio && <button onClick={toggleSound} aria-pressed={muted} aria-label={muted ? "Activar el sonido" : "Silenciar"}>{muted ? "🔇" : "🔊"}</button>}
-        {canSkip && <button onClick={() => { audio?.stopMusic(); engine.current?.skip(); }}>Saltar</button>}
+        {audio && <button onClick={toggleMusic} aria-label={noMusic ? "Activar la música" : "Silenciar la música"}><Icon name="music" off={noMusic} /></button>}
+        {audio && <button onClick={toggleFx} aria-label={noFx ? "Activar los efectos de sonido" : "Silenciar los efectos de sonido"}><Icon name="sound" off={noFx} /></button>}
+        {canSkip && <button onClick={() => engine.current?.skip()}>Saltar</button>}
       </div>
     </motion.div>,
     document.body,
@@ -179,18 +189,16 @@ function Say({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Colinas con pinos, delante de los fuegos: dan profundidad y suelo al cielo. En pantallas anchas se
-// añade una segunda mitad en espejo para que los pinos no salgan estirados.
-function Hills({ second }: { second?: boolean }) {
-  const pine = (x: number, y: number, s: number) => (
-    <path key={`${x}-${y}`} d={`M${x} ${y - 30 * s}l${8 * s} ${13 * s}h${-4 * s}l${7 * s} ${11 * s}h${-22 * s}l${7 * s} ${-11 * s}h${-4 * s}z`} />
-  );
+// Altavoz o nota musical; tachados cuando están en silencio.
+function Icon({ name, off }: { name: "sound" | "music"; off: boolean }) {
   return (
-    <svg className={second ? "gf-hills two" : "gf-hills"} viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 62Q60 30 130 52T270 44T400 58V110H0Z" fill="#1a1230" />
-      <g fill="#120b22">{[[22, 58, 0.9], [44, 52, 0.7], [118, 54, 0.8], [246, 50, 0.75], [300, 50, 1], [322, 53, 0.7], [380, 60, 0.95]].map(([x, y, s]) => pine(x, y, s))}</g>
-      <path d="M0 88Q90 58 190 80T400 74V110H0Z" fill="#0d0819" />
-      <g fill="#080510">{[[8, 90, 1.3], [66, 78, 1.1], [92, 76, 0.8], [338, 80, 1.2], [362, 80, 0.85]].map(([x, y, s]) => pine(x, y, s))}</g>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {name === "sound" ? (
+        <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor" />{!off && <path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8" />}</>
+      ) : (
+        <><path d="M9 17.5V6l10-2v11.5" /><ellipse cx="6.6" cy="17.6" rx="2.5" ry="2" fill="currentColor" /><ellipse cx="16.6" cy="15.6" rx="2.5" ry="2" fill="currentColor" /></>
+      )}
+      {off && <path d="M3.5 3.5l17 17" stroke="#ff7a8a" strokeWidth="2.3" />}
     </svg>
   );
 }

@@ -8,9 +8,10 @@ export type FinaleAudio = {
   bell: (step: number) => void;
   shimmer: () => void;
   whoosh: (seconds: number) => void;
-  musicBox: () => void;
-  stopMusic: () => void;
-  setMuted: (m: boolean) => void;
+  startMusic: () => void;
+  musicLevel: (level: "normal" | "low" | "full") => void;
+  setFxMuted: (m: boolean) => void;
+  setMusicMuted: (m: boolean) => void;
   pause: () => void;
   resume: () => void;
   close: () => void;
@@ -20,13 +21,29 @@ const MAX_BOOMS = 6; // cuántos estallidos pueden sonar a la vez
 const MAX_CRACKLES = 4;
 const MAX_WHISTLES = 3;
 
-// «Noche de paz» (F. X. Gruber, 1818; dominio público), primeras frases: [nota MIDI, tiempos].
-const SONG: [number, number][] = [
-  [67, 1.5], [69, 0.5], [67, 1], [64, 3], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
-  [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3],
+// «Noche de paz» (F. X. Gruber, 1818; dominio público), completa: un compás de 3 tiempos por renglón, con
+// su acorde. Cada nota es [MIDI, tiempos].
+type Chord = "C" | "F" | "G";
+const SONG: [Chord, [number, number][]][] = [
+  ["C", [[67, 1.5], [69, 0.5], [67, 1]]], ["C", [[64, 3]]],
+  ["C", [[67, 1.5], [69, 0.5], [67, 1]]], ["C", [[64, 3]]],
+  ["G", [[74, 2], [74, 1]]], ["G", [[71, 3]]],
+  ["C", [[72, 2], [72, 1]]], ["C", [[67, 3]]],
+  ["F", [[69, 2], [69, 1]]], ["F", [[72, 1.5], [71, 0.5], [69, 1]]],
+  ["C", [[67, 1.5], [69, 0.5], [67, 1]]], ["C", [[64, 3]]],
+  ["F", [[69, 2], [69, 1]]], ["F", [[72, 1.5], [71, 0.5], [69, 1]]],
+  ["C", [[67, 1.5], [69, 0.5], [67, 1]]], ["C", [[64, 3]]],
+  ["G", [[74, 2], [74, 1]]], ["G", [[77, 1.5], [74, 0.5], [71, 1]]],
+  ["C", [[72, 3]]], ["C", [[76, 3]]],
+  ["C", [[72, 1], [67, 1], [64, 1]]], ["G", [[67, 1.5], [65, 0.5], [62, 1]]],
+  ["C", [[60, 3]]], ["C", []],
 ];
+const CHORDS: Record<Chord, number[]> = { C: [48, 60, 64, 67], F: [53, 60, 65, 69], G: [55, 59, 65, 67] };
 const BEAT = 0.4;
+const LEVEL = { normal: 1, low: 0.4, full: 1.5 };
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+let current: AudioContext | null = null; // el último audio abierto
 
 type AudioSessionNav = Navigator & { audioSession?: { type: string } };
 
@@ -37,23 +54,34 @@ export function createFinaleAudio(): FinaleAudio | null {
   } catch {
     return null; // sin sonido: el show sigue igual
   }
+  current = ctx;
   void ctx.resume().catch(() => {});
   // En iPhone, esto hace que suene aunque el interruptor lateral esté en silencio (donde esté disponible).
   const nav = navigator as AudioSessionNav;
   try { if (nav.audioSession) nav.audioSession.type = "playback"; } catch { /* no disponible */ }
 
+  // Dos canales separados, cada uno con su botón: efectos (con compresor) y música. Al final, un limitador
+  // para que juntos nunca saturen.
   const master = ctx.createGain();
-  master.gain.value = 0.9;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -4;
+  limit.knee.value = 4;
+  limit.ratio.value = 18;
+  limit.attack.value = 0.002;
+  limit.release.value = 0.15;
+  master.connect(limit).connect(ctx.destination);
+  const fxOut = ctx.createGain();
+  fxOut.gain.value = 0.9;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16;
   comp.knee.value = 18;
   comp.ratio.value = 7;
   comp.attack.value = 0.003;
   comp.release.value = 0.28;
-  comp.connect(master).connect(ctx.destination);
+  comp.connect(fxOut).connect(master);
   const music = ctx.createGain();
-  music.gain.value = 1;
-  music.connect(comp);
+  const musicOut = ctx.createGain();
+  music.connect(musicOut).connect(master);
 
   const sr = ctx.sampleRate;
   const noise = ctx.createBuffer(1, sr * 2, sr);
@@ -70,7 +98,8 @@ export function createFinaleAudio(): FinaleAudio | null {
   }
 
   let booms = 0, crackles = 0, whistles = 0;
-  let closed = false;
+  let closed = false, full = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const live = () => !closed && ctx.state === "running";
 
   function out(pan: number, dest: AudioNode = comp): AudioNode {
@@ -91,6 +120,20 @@ export function createFinaleAudio(): FinaleAudio | null {
     o.connect(g).connect(dest);
     o.start(at);
     o.stop(at + dur + 0.05);
+  }
+
+  // Acorde sostenido, muy suave, con entrada y salida lentas.
+  function pad(freq: number, at: number, dur: number) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(0.028, at + 0.4);
+    g.gain.setValueAtTime(0.028, at + dur - 0.1);
+    g.gain.linearRampToValueAtTime(0, at + dur + 0.5);
+    o.connect(g).connect(music);
+    o.start(at);
+    o.stop(at + dur + 0.55);
   }
 
   return {
@@ -188,34 +231,58 @@ export function createFinaleAudio(): FinaleAudio | null {
       n.start(t);
       n.stop(t + seconds + 0.2);
     },
-    // Cajita de música para la entrada y la espiral de fotos.
-    musicBox() {
-      if (closed) return;
-      let t = ctx.currentTime + 0.25;
-      for (const [n, beats] of SONG) {
-        tone(midi(n + 12), t, 1.7, 0.13, music);
-        tone(midi(n + 24), t, 0.7, 0.045, music);
-        if (beats >= 2) tone(midi(n - 5), t + BEAT, 1.2, 0.035, music);
-        t += beats * BEAT;
-      }
+    // Cajita de música: suena de principio a fin y vuelve a empezar hasta que se cierra el show. Se programa
+    // compás por compás con un poco de adelanto, así se pausa y sigue junto con el audio.
+    startMusic() {
+      if (closed || timer) return;
+      let bar = 0, next = ctx.currentTime + 0.25;
+      const tick = () => {
+        if (next < ctx.currentTime) next = ctx.currentTime + 0.05; // el navegador se quedó pegado un momento
+        while (next < ctx.currentTime + 1.2) {
+          const [chord, notes] = SONG[bar % SONG.length];
+          let t = next;
+          for (const [n, beats] of notes) {
+            tone(midi(n + 12), t, 1.7, 0.13, music);
+            tone(midi(n + 24), t, 0.7, 0.045, music);
+            if (beats >= 2) tone(midi(n - 5), t + BEAT, 1.2, 0.035, music);
+            t += beats * BEAT;
+          }
+          if (full) {
+            // con los fuegos la música se llena: bajo, arpegio y un acorde suave que la sostiene
+            const [low, a, b, c] = CHORDS[chord], bars = 3 * BEAT;
+            tone(midi(low), next, 1.6, 0.1, music, "triangle");
+            [a, b, c].forEach((n, i) => {
+              tone(midi(n + 12), next + i * BEAT, 1, 0.032, music);
+              pad(midi(n), next, bars);
+            });
+          }
+          next += 3 * BEAT;
+          bar++;
+        }
+      };
+      tick();
+      timer = setInterval(tick, 200);
     },
-    stopMusic() {
+    musicLevel(level) {
       if (closed) return;
-      const t = ctx.currentTime;
-      music.gain.cancelScheduledValues(t);
-      music.gain.setTargetAtTime(0, t, 0.12);
+      if (level === "full") full = true;
+      music.gain.setTargetAtTime(LEVEL[level], ctx.currentTime, 0.25);
     },
-    setMuted(m) {
-      if (closed) return;
-      master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.02);
-    },
+    setFxMuted(m) { if (!closed) fxOut.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.02); },
+    setMusicMuted(m) { if (!closed) musicOut.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.05); },
     pause() { if (!closed) void ctx.suspend().catch(() => {}); },
     resume() { if (!closed) void ctx.resume().catch(() => {}); },
+    // Se apaga en medio segundo en vez de cortarse de golpe.
     close() {
       if (closed) return;
       closed = true;
-      void ctx.close().catch(() => {});
-      try { if (nav.audioSession) nav.audioSession.type = "auto"; } catch { /* no disponible */ }
+      clearInterval(timer);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      setTimeout(() => {
+        void ctx.close().catch(() => {});
+        // solo si no se abrió otro show mientras tanto
+        try { if (nav.audioSession && current === ctx) nav.audioSession.type = "auto"; } catch { /* no disponible */ }
+      }, 600);
     },
   };
 }

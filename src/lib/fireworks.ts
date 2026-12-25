@@ -51,6 +51,7 @@ export function createFinaleEngine(o: {
   fx: HTMLCanvasElement;
   shaker: HTMLElement;
   flash: HTMLElement;
+  lit: SVGSVGElement; // capa con la luz de los fuegos sobre el paisaje
   audio: FinaleAudio | null;
   scriptFont: string;
   hasSpiral: boolean;
@@ -112,6 +113,7 @@ export function createFinaleEngine(o: {
 
   let clock = 0, last = performance.now(), raf = 0, cueI = 0;
   let quality = 1, slow = 0;
+  let glowNow = 0.15, shownGlow = -1;
   let fade = 0, shake = 0, flash = 0, shownFlash = 0, released = false, nextIdle = 0;
   const sparks: Spark[] = [];
   const rockets: Rocket[] = [];
@@ -323,7 +325,6 @@ export function createFinaleEngine(o: {
     released = false;
     for (const s of sparks) s.max = Math.min(s.max, s.life + 34);
     buildNames();
-    audio?.stopMusic();
     audio?.shimmer();
   }
 
@@ -336,12 +337,14 @@ export function createFinaleEngine(o: {
   }
 
   function cue(c: Cue) {
-    if (c === "intro1" || (c === "intro2" && reduced)) audio?.musicBox();
-    if (c === "count3") { audio?.stopMusic(); audio?.bell(0); }
+    // La música no se corta nunca: baja en la cuenta regresiva para que se oigan las campanitas y vuelve,
+    // más llena, con los fuegos.
+    if (c === "intro1" || (c === "intro2" && reduced)) audio?.startMusic();
+    if (c === "count3") { audio?.musicLevel("low"); audio?.bell(0); }
     if (c === "count2") audio?.bell(1);
     if (c === "count1") audio?.bell(2);
-    if (c === "show") audio?.bell(3);
-    if (c === "names") startNames();
+    if (c === "show") { audio?.bell(3); audio?.musicLevel("full"); }
+    if (c === "names") { audio?.startMusic(); audio?.musicLevel("full"); startNames(); }
     if (c === "end") nextIdle = clock + 0.6;
     o.onCue(c);
   }
@@ -362,6 +365,11 @@ export function createFinaleEngine(o: {
       B.globalAlpha = (l.c === WHITE ? 0.8 : 0.3) * (1 - l.life / l.max) ** 1.5;
       B.drawImage(sprites[l.c], l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
     }
+    // los mismos estallidos iluminan los bordes de las colinas y de la pareja
+    let glow = dots.length ? 0.45 : 0.15;
+    for (const l of lights) if (l.c !== WHITE) glow += 0.75 * (1 - l.life / l.max);
+    glowNow += (Math.min(1, glow) - glowNow) * Math.min(1, 0.3 * k);
+    if (Math.abs(glowNow - shownGlow) > 0.015) { shownGlow = glowNow; o.lit.style.opacity = glowNow.toFixed(2); }
     B.globalCompositeOperation = "source-over";
     B.fillStyle = "#fff";
     for (const f of snow) {
