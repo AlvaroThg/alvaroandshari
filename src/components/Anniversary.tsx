@@ -23,7 +23,7 @@ function shuffle<T>(a: T[]): T[] {
 }
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
-function Paragraphs({ text }: { text?: string }) {
+export function Paragraphs({ text }: { text?: string }) {
   if (!text) return null;
   return <>{text.split(/\n\s*\n/).map((p, i) => <p key={i}>{p.split("\n").map((l, j, a) => <span key={j}>{l}{j < a.length - 1 && <br />}</span>)}</p>)}</>;
 }

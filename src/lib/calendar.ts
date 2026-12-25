@@ -92,7 +92,7 @@ export type DayView = {
   content?: DayContent;
   photo?: { w: number; h: number; v: string } | null;
   audio?: AudioInfo | null;
-  // Solo en el aniversario: fotos de días anteriores para el memorama.
+  // Aniversario (memorama) y gran final (espiral de recuerdos): fotos de días anteriores.
   memo?: { day: number; v: string }[];
 };
 

@@ -9,6 +9,7 @@ import { ChoiceDay } from "./Choice";
 import { PuzzleDay } from "./Puzzle";
 import { PlanDay } from "./Plan";
 import { AnniversaryDay } from "./Anniversary";
+import { FinalDay } from "./FinalDay";
 
 function paragraphs(text?: string) {
   if (!text) return null;
@@ -126,21 +127,6 @@ function Song({ view }: { view: DayView }) {
   );
 }
 
-function Final({ view }: { view: DayView }) {
-  const c = view.content ?? {};
-  return (
-    <div className="letter">
-      <h2>{c.title || "¡Feliz Navidad!"}</h2>
-      {paragraphs(c.body) ?? (
-        <p>Tu carta de Navidad no está aquí: está escrita a mano y te la daré en persona hoy.</p>
-      )}
-      {c.signature && (
-        <div className="sign"><span className="script">{c.signature}</span></div>
-      )}
-    </div>
-  );
-}
-
 function TreeDay({ view }: { view: DayView }) {
   const c = view.content ?? {};
   return (
@@ -199,7 +185,7 @@ export function BackContent({ view }: { view: DayView }) {
     case "aniversario":
       return <AnniversaryDay view={view} />;
     case "final":
-      return <Final view={view} />;
+      return <FinalDay view={view} />;
     default:
       return null;
   }

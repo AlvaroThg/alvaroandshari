@@ -74,8 +74,11 @@ const FIELDS: Partial<Record<DayType, Field[]>> = {
   ],
   final: [
     { k: "title", label: "Título", placeholder: "¡Feliz Navidad!" },
-    { k: "body", label: "Mensaje (opcional; si lo dejas vacío dice que la carta se la das en persona)", kind: "textarea" },
+    { k: "intro", label: "Texto antes del show (opcional)", kind: "textarea", placeholder: "24 días después, llegó el último. Sube el volumen…" },
+    { k: "finaleSub", label: "Lo que queda escrito al final de los fuegos (opcional)", placeholder: "Gracias por estos 24 días" },
+    { k: "body", label: "Tu carta (se lee después del show y va al centro del PDF con el collage de fotos)", kind: "textarea" },
     { k: "signature", label: "Firma" },
+    { k: "gift", label: "Tu regalo (opcional; si lo dejas vacío, no sale la tarjeta del regalo)", kind: "textarea", placeholder: "Pídeselo a Alvaro… está más cerca de lo que crees 😉" },
   ],
 };
 

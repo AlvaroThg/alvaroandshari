@@ -60,6 +60,10 @@ export async function listDaysFor(user: User): Promise<DayView[]> {
         const pool = chosen.length ? prev.filter((p) => chosen.includes(p.day)) : prev;
         view.memo = pool.slice(0, 6).map((p) => ({ day: p.day, v: String(p.updated_at.getTime()) }));
       }
+      if (r.type === "final") {
+        // Gran final: la espiral con las fotos de todos los días anteriores.
+        view.memo = withPhoto.filter((p) => p.day < r.day).map((p) => ({ day: p.day, v: String(p.updated_at.getTime()) }));
+      }
     }
     return view;
   });
